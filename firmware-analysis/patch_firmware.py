@@ -96,7 +96,7 @@ for i,b in enumerate(replacement):
 for i,b in enumerate(table):
     if check[PATCH_TABLE+i]!=b: raise RuntimeError("pointer table failed read-back")
 # All original bytes except the 8 changed immediate bytes must be identical.
-changed=set(range(FORMATTER+2,FORMATTER+6))|set(range(FORMATTER+8,FORMATTER+12))
+changed={FORMATTER+i for i,(old,new) in enumerate(zip(EXPECTED,replacement)) if old!=new}
 for a in orig.addresses():
     if a not in changed and check[a]!=orig[a]:
         raise RuntimeError(f"unexpected original-byte change at 0x{a:08X}")
@@ -114,7 +114,8 @@ f"- New table: 0x{PATCH_TABLE:08X}..0x{PATCH_TABLE+TABLE_SIZE-1:08X} ({TABLE_COU
 f"- Source records: 0x{FLASH_TABLE:08X}, 16-byte stride, pointer field +8.",
 "- Formatter patch: only the MOVW/MOVT immediates at 0x08033F06 and 0x08033F0C changed.",
 "- The existing code-1, UXTH, output-buffer adjustment, and scaled LDR instruction are unchanged.",
-"- HEX read-back, Intel HEX checksums, all 28 pointers, and all original bytes outside the 8 immediate bytes were verified.",
+"- HEX read-back, Intel HEX checksums, all 28 pointers, and all original bytes outside the MOVW/MOVT pair were verified.",
+"- The two MOVW/MOVT instructions occupy 8 bytes; 5 byte values actually differ.",
 f"- New addresses added: exactly {len(new_addresses)}.",
 "",
 "## Pointer table entries","",
