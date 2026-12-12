@@ -95,7 +95,7 @@ for i,b in enumerate(replacement):
     if check[FORMATTER+i]!=b: raise RuntimeError("formatter patch failed read-back")
 for i,b in enumerate(table):
     if check[PATCH_TABLE+i]!=b: raise RuntimeError("pointer table failed read-back")
-# All original bytes except the 8 changed immediate bytes must be identical.
+# All original bytes except the actual changed MOVW/MOVT immediate bytes must be identical.
 changed={FORMATTER+i for i,(old,new) in enumerate(zip(EXPECTED,replacement)) if old!=new}
 for a in orig.addresses():
     if a not in changed and check[a]!=orig[a]:
