@@ -1,4 +1,4 @@
-name: Firmware static analysis
+name: Firmware static analysis (xref pass)
 on:
   push:
     paths:
