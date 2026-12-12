@@ -16,7 +16,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install analysis tools
-        run: python -m pip install intelhex capstone unicorn
+        run: python -m pip install intelhex capstone
       - name: Compare HEX images and scan Thumb code
         run: python firmware-analysis/analyze.py
       - name: Trace NAVSCR RAM pointer table references
@@ -27,9 +27,9 @@ jobs:
         run: |
           python firmware-analysis/deep_ram_trace.py
           cat firmware-analysis/deep-ram-trace.md
-      - name: Emulate startup decompressor and verify NAVSCR pointers
+      - name: Decode startup RAM image and verify NAVSCR pointers
         run: |
-          python firmware-analysis/emulate_startup_data.py
+          python firmware-analysis/decode_startup_data.py
           cat firmware-analysis/startup-data-decode.md
       - uses: actions/upload-artifact@v4
         with:
