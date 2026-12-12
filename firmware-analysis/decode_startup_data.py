@@ -69,7 +69,7 @@ def decode(src_addr, out_len):
 
 image,end_src,commands=decode(src,length)
 if len(image)!=length: raise AssertionError("incorrect decompressed size")
-if dst!=0x20000000 or length!=0x430 or init!=0x080001E9:
+if dst!=0x20000000 or length!=0x430 or (init&~1)!=0x080001E8:
     # Descriptor stores a Thumb entry; allow odd/even entry bit in report,
     # but flag unexpected layout so the analyst can inspect it.
     pass
