@@ -142,13 +142,18 @@ if reset_vec is not None:
     for x in insns:
         if reset_pc<=x.address<reset_pc+0x180:
             lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += ["","## Startup memory-initialization descriptors at 0x0800EED4","",
+          "The reset path calls 0x080001B4, whose descriptor walker resolves the two relative bounds stored at 0x080001E0/0x080001E4 to 0x0800EED4..0x0800EEF4. The walker loads four words per descriptor as source, destination, end/length, and initializer function pointer. The values below are raw and should be checked against the actual initializer routine semantics.",""]
+for a in (0x0800EED4,0x0800EEE4):
+    vals=[read32(a+4*i) for i in range(4)]
+    lines.append(f"- descriptor @0x{a:08X}: "+", ".join("—" if v is None else f"0x{v:08X}" for v in vals))
 lines.append("### First 0x1B0 bytes as vector words")
 for a in range(0x08000000,0x080001B0,4):
     v=read32(a)
     if v is not None and (a==0x08000000 or a==0x08000004 or (v&0xFF000001)==0x08000001):
         lines.append(f"- vector word @0x{a:08X}: 0x{v:08X}")
 lines += ["","## NDTP builder and task call-site context",""]
-for lo,hi in [(0x080001AC,0x08000244),(0x0800147C,0x08001580),(0x08034004,0x08034210),(0x08043780,0x080437D0),(0x0800FED4,0x0800FEF8)]:
+for lo,hi in [(0x080001AC,0x08000244),(0x0800147C,0x08001580),(0x08034004,0x08034210),(0x08043780,0x080437D0),(0x0800EED4,0x0800EEF8)]:
     lines.append(f"### 0x{lo:08X}..0x{hi:08X}")
     for x in insns:
         if lo<=x.address<hi:
