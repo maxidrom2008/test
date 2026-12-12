@@ -101,6 +101,21 @@ if events:
     for at,w,t,v,kind in sorted(set(events)):
         lines.append(f"- insn 0x{at:08X}; address materialization MOVW@0x{w:08X}/MOVT@0x{t:08X}; effective target 0x{v:08X}; {kind}")
 else: lines.append("- No matching reference recovered by this conservative scan.")
+lines += ["","## Disassembly context for references into the array",""]
+for ev in sorted(set(events)):
+    at,w,t,v,kind=ev
+    if not (BASE <= v < END):
+        continue
+    idx=next((i for i,x in enumerate(insns) if x.address==at),None)
+    if idx is None:
+        continue
+    lines.append(f"### 0x{at:08X} -> 0x{v:08X} ({kind})")
+    for x in insns[max(0,idx-8):min(len(insns),idx+5)]:
+        if x.id==0:
+            lines.append(f"- 0x{x.address:08X}: <embedded data>")
+        else:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
 lines += ["","## Literal words in Flash pointing into the RAM array",""]
 if literal_hits:
     for a,v in literal_hits: lines.append(f"- 0x{a:08X}: 0x{v:08X}")
