@@ -82,7 +82,7 @@ for ins in insns:
     for op in ops:
         if op.type!=ARM_OP_MEM: continue
         base=regs.get(op.mem.base)
-        index=regs.get(op.mem.index) if op.mem.index else 0
+        index=(regs.get(op.mem.index,0) or 0) if op.mem.index else 0
         if base is None: continue
         ea=(base+index+op.mem.disp)&0xffffffff
         if TARGET_LO<=ea<TARGET_HI:
