@@ -1,33 +1,21 @@
 # Fixed HEX validation
 
-- Original image preserved: ASN_GD32F450_rev95_2026-11-09.hex
-- Fixed image: ASN_GD32F450_rev95_2026-11-09_FIXED.hex
-- Root cause: formatter indexed 28 words at 0x200000F0, which startup initializes as unrelated RAM fields/callbacks.
-- Startup data reconstruction: 112 commands, 1072 bytes, source 0x800EEF8 through 0x800F046.
-- Initial RAM pointer-table values matching the 28 Flash string pointers: 0/28.
-- Fix: redirect the formatter's table base to a new 28-entry Flash pointer array at 0x0800F100.
-- Pointer source: 0x0805C144 + 16*code_index + 8; all 28 target strings have a NUL terminator.
-- The MOVW/MOVT instruction pair occupies 8 bytes; 5 byte values actually differ at 0x08033F06 and 0x08033F0C.
-- Added exactly 112 bytes for the pointer array; no other addresses were added.
-- Generated Intel HEX checksums verified on every record; full byte-for-byte readback verified.
-- This patch is statically validated only; no physical device/server test has been performed.
+- Original image preserved: ASN_GD32F450_rev95_2026-11-09.hex.
+- Fixed image: ASN_GD32F450_rev95_2026-11-09_FIXED.hex.
+- Root cause: the 2026 NAVSCR formatter indexed unrelated initialized RAM fields at 0x200000F0.
+- Startup RAM image was reconstructed from the Thumb decompressor: 0x430 bytes, 112 commands, and 0/28 RAM entries matching the corresponding Flash string pointers.
+- A 28-entry Flash pointer table was added at 0x0800F100 from the existing 0x0805C144 records, field +8.
+- A bounds-checking helper was added at 0x0800F200.
+- Valid codes 1..28 load the corresponding string pointer. Code 0 and codes above 28 use the NUL-terminated fallback string at 0x0805F134.
+- The original formatter lookup region at 0x08033F04 now branches to the helper; the helper returns to 0x08033F16.
+- Helper uses R1/R2/LR as the original lookup sequence did and preserves R3.
+- The patch adds 112 bytes of pointer table and 40 bytes of helper code; original bytes outside the 18-byte patch site remain unchanged.
+- The fixed HEX was reserialized and read back; all Intel HEX checksums were verified.
+- Static validation only; no physical-device or live-server test has been performed.
 
-## First 8 startup RAM values vs correct Flash strings
+## Pointer table entries
 
-| Code | Startup RAM value | Correct Flash string pointer |
-|---:|---:|---:|
-| 1 | 0x80011E3 | 0x805F7EE |
-| 2 | 0x800112F | 0x805F674 |
-| 3 | 0x0 | 0x805F5A2 |
-| 4 | 0x0 | 0x805F47C |
-| 5 | 0x0 | 0x805FD6C |
-| 6 | 0x0 | 0x805FBFB |
-| 7 | 0x0 | 0x805FB1E |
-| 8 | 0x20002CA8 | 0x805FF13 |
-
-## 28-entry pointer array
-
-| Code | Flash pointer | String byte length | First bytes |
+| Code | Flash string pointer | String byte length | First bytes |
 |---:|---:|---:|---|
 | 1 | 0x805F7EE | 20 | 30 31 2d c2 fb e7 ee e2 20 ef ee e6 e0 f0 ed ee e9 20 20 20 |
 | 2 | 0x805F674 | 20 | 30 32 2d c2 fb e7 ee e2 20 ef ee eb e8 f6 e8 e8 20 20 20 20 |
@@ -58,8 +46,9 @@
 | 27 | 0x805FA3C | 20 | 32 37 2d c2 f0 e5 ec ff 20 ee ea ee ed f7 e0 ed e8 ff 20 20 |
 | 28 | 0x805F1F1 | 20 | 32 38 2d d2 e5 ea f3 f9 e5 e5 20 20 20 20 20 20 20 20 20 20 |
 
-## Patch bytes
+Fallback string: 0x805F134 (20 non-NUL bytes).
 
-- Original formatter bytes: 51 1e 40 f2 f0 02 89 b2 c2 f2 00 02 20 44 52 f8 21 e0
-- Fixed formatter bytes: 51 1e 4f f2 00 12 89 b2 c0 f6 00 02 20 44 52 f8 21 e0
-- Changed code addresses: 0x8033F06, 0x8033F08, 0x8033F09, 0x8033F0C, 0x8033F0D
+## Patched code
+
+- Patch site 0x08033F04: db f7 7c b9 00 bf 00 bf 00 bf 00 bf 00 bf 00 bf 00 bf
+- Helper 0x0800F200: 01 2a 0a d3 1c 2a 08 d8 51 1e 89 00 4f f2 00 12 c0 f6 00 02 52 f8 01 e0 03 e0 4f f2 34 1e c0 f6 05 0e 20 44 24 f0 77 be
