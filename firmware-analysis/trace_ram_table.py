@@ -16,7 +16,7 @@ FLASH_TABLE=0x0805C144
 ih=IntelHex(str(HEX))
 mem={a:ih[a] for a in ih.addresses()}
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS)
-md.detail=True
+md.detail=True\nmd.skipdata=True
 
 # Only disassemble contiguous initialized Flash runs, avoiding fake instructions
 # across sparse HEX holes.
