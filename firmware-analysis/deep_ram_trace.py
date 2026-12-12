@@ -148,7 +148,7 @@ for a in range(0x08000000,0x080001B0,4):
     if v is not None and (a==0x08000000 or a==0x08000004 or (v&0xFF000001)==0x08000001):
         lines.append(f"- vector word @0x{a:08X}: 0x{v:08X}")
 lines += ["","## NDTP builder and task call-site context",""]
-for lo,hi in [(0x08034004,0x08034210),(0x08043780,0x080437D0)]:
+for lo,hi in [(0x080001AC,0x08000244),(0x0800147C,0x08001580),(0x08034004,0x08034210),(0x08043780,0x080437D0),(0x0800FED4,0x0800FEF8)]:
     lines.append(f"### 0x{lo:08X}..0x{hi:08X}")
     for x in insns:
         if lo<=x.address<hi:
