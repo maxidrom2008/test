@@ -25,21 +25,24 @@ TABLE_COUNT=28
 TABLE_SIZE=TABLE_COUNT*4
 EMPTY_STRING=0x0805F134
 
+print("Loading original HEX...", flush=True)
 orig=IntelHex(str(ORIGINAL))
 ih=IntelHex(str(ORIGINAL))
+orig_data=orig.todict()
 old_site=bytes(orig[FORMATTER+i] for i in range(18))
 if len(old_site)!=18:
     raise RuntimeError("Cannot read formatter patch site")
 
 # Both payload regions must be empty in the original image.
 for base,size,label in ((PATCH_TABLE,TABLE_SIZE,"pointer table"),(HELPER,len(HELPER_CODE),"helper")):
-    occupied=[a for a in range(base,base+size) if a in orig]
+    occupied=[a for a in range(base,base+size) if a in orig_data]
     if occupied:
         raise RuntimeError(f"{label} area occupied at 0x{occupied[0]:08X}")
 if PATCH_TABLE<0x0800F048 or HELPER<PATCH_TABLE+TABLE_SIZE:
     raise RuntimeError("Patch payload overlaps startup data or itself")
 
 # Validate all 28 Flash records and build a compact 4-byte pointer table from +8.
+print("Validating source strings and building pointer table...", flush=True)
 table=bytearray()
 rows=[]
 for i in range(TABLE_COUNT):
@@ -92,17 +95,21 @@ if "0x80033f16" not in helper_ins[-1].op_str.lower():
 if "0xf134" not in helper_ins[10].op_str.lower() or "0x805" not in helper_ins[11].op_str.lower():
     raise RuntimeError("Invalid-code fallback pointer is not encoded correctly")
 
+print("Writing fixed HEX...", flush=True)
 ih.write_hex_file(str(FIXED))
+print("Reading fixed HEX back...", flush=True)
 check=IntelHex(str(FIXED))
+check_data=check.todict()
 for base,data in ((FORMATTER,SITE),(HELPER,HELPER_CODE),(PATCH_TABLE,table)):
     for i,b in enumerate(data):
-        if check[base+i]!=b: raise RuntimeError(f"read-back mismatch at 0x{base+i:08X}")
+        if check_data.get(base+i)!=b: raise RuntimeError(f"read-back mismatch at 0x{base+i:08X}")
 allowed=set(range(FORMATTER,FORMATTER+len(SITE)))
-changed={a for a in allowed if orig[a]!=check[a]}
-for a in orig.addresses():
-    if a not in changed and check[a]!=orig[a]:
+changed={a for a in allowed if orig_data[a]!=check_data[a]}
+print("Comparing original and fixed HEX address maps...", flush=True)
+for a,b in orig_data.items():
+    if a not in changed and check_data.get(a)!=b:
         raise RuntimeError(f"unexpected original-byte change at 0x{a:08X}")
-new_addresses=set(check.addresses())-set(orig.addresses())
+new_addresses=set(check_data)-set(orig_data)
 expected_new=set(range(PATCH_TABLE,PATCH_TABLE+TABLE_SIZE))|set(range(HELPER,HELPER+len(HELPER_CODE)))
 if new_addresses!=expected_new:
     raise RuntimeError(f"unexpected new Flash addresses: {len(new_addresses)}")
