@@ -42,6 +42,6 @@ The first two table words therefore have a second, incompatible executable-callb
 
 The startup RAM image was reconstructed from the compressed-data descriptor and compared against the Flash strings: 0/28 RAM words match the corresponding Flash +8 pointers. The RAM area is a global data object containing callback addresses and unrelated fields.
 
-A separate fixed HEX has now been created. It adds a 28-entry pointer array at `0x0800F100` using the existing Flash table's +8 fields and redirects the 2026 formatter's MOVW/MOVT base from `0x200000F0` to `0x0800F100`. The LDR stride remains four bytes, so it now indexes the compact pointer array correctly. The original HEX is preserved.
+A separate guarded fixed HEX has now been created. It adds a 28-entry pointer array at `0x0800F100` from the existing Flash table's +8 fields, plus a helper at `0x0800F200`. The formatter's 18-byte lookup sequence now branches to the helper, which validates code 1–28, performs the scaled four-byte pointer lookup, and returns to `0x08033F16`. Code 0 and codes above 28 use the NUL-terminated fallback string at `0x0805F134`. The original HEX is preserved.
 
-See `startup-data-decode.md` and `fixed-hex-validation.md` for the data reconstruction and validation. The patch is statically checked but still requires physical-device testing. The code field at `record + 0x5DE` is assumed to remain in the existing valid range 1–28.
+See `startup-data-decode.md` and `fixed-hex-validation.md` for the data reconstruction and validation. The patch is statically checked but still requires physical-device testing.
