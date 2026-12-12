@@ -156,7 +156,9 @@ def dump_window(start,end):
             else:
                 lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
 dump_window(0x080017E0,0x08001920)
+dump_window(0x08001C50,0x08001D54)
 dump_window(0x08001D20,0x08001E80)
+dump_window(0x08001EE0,0x08001F80)
 
 # Resolve direct Thumb BL/BLX-immediate call sites into the two suspect routines.
 suspects={0x0800185A,0x08001D54,0x08001E2A,0x0800185B,0x08001D55,0x08001E2B}
