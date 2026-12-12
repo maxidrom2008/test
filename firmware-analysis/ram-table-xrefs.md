@@ -50,7 +50,7 @@ No HEX patch has been made. Changing the formatter to read the Flash table, or o
 - The scan's recovered absolute-address stores into the NAVSCR interval include the callback write at `0x2000015C` and no obvious bulk initializer for the 28 slots. It does not exclude indirect writes or an intentional lifetime/union arrangement.
 - The only direct call found to dispatcher `0x08001D54` is `0x08001F1C`, on a state-equals-3 path. That call passes 3, while the dispatcher's pointer-writing branches are for 0, 1, and 2. Therefore do not assume the writes at `0x08001D7C/0x08001DB2/0x08001DFE` occur on this call; other indirect callers remain untraced.
 
-**Assessment:** the 2026 formatter's RAM base `0x200000F0` is now a high-confidence defect candidate because slots 0 and 1 are demonstrably consumed as ISR callbacks, not ordinary string pointers. It is not yet a complete runtime proof: the remaining question is whether the NAVSCR formatter runs while those callback values are still present, or whether the memory is deliberately repurposed before message formatting. No HEX bytes have been changed.
+**Assessment:** the 2026 formatter's RAM base `0x200000F0` is now a high-confidence defect candidate because slots 0 and 1 are demonstrably consumed as ISR callbacks, not ordinary string pointers. The startup reconstruction below resolves that uncertainty: the RAM block is initialized with these unrelated fields before normal operation. The formatter's table lookup is therefore invalid from its initial data state.
 
 ## Decisive startup .data reconstruction (supersedes the earlier uncertainty)
 
@@ -66,4 +66,4 @@ The reset path provides the missing initialization mechanism that the direct STR
 
 ## Fix prepared
 
-A separate Flash pointer table containing the 28 existing string pointers is placed at `0x0800F100`, beyond the startup compressed source. The formatter's MOVW/MOVT base at `0x08033F06/0x08033F0C` is redirected from `0x200000F0` to `0x0800F100`. The original HEX remains unchanged; the fixed HEX and its byte/checksum validation report are in this folder.
+A separate Flash pointer table containing the 28 existing string pointers is placed at `0x0800F100`, beyond the startup compressed source. A guarded helper at `0x0800F200` validates message codes 1–28, loads the corresponding pointer, and uses the safe fallback string for invalid codes. The formatter's lookup block branches to this helper and resumes at `0x08033F16`. The original HEX remains unchanged; the fixed HEX and its byte/checksum validation report are in this folder.
