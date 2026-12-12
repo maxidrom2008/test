@@ -13,6 +13,7 @@ BASE=0x200000F0
 END=BASE+28*4
 FLASH_TABLE=0x0805C144
 CANDIDATE_PTR_TABLE=0x0805C864
+FLASH_TABLE_END=FLASH_TABLE+28*16
 
 ih=IntelHex(str(HEX))
 mem={a:ih[a] for a in ih.addresses()}
@@ -55,7 +56,7 @@ for i,ins in enumerate(insns):
         if reg in last_movw and ins.address-last_movw[reg][0]<=32:
             loaddr,lo=last_movw[reg]
             value=((ops[1].imm&0xffff)<<16)|lo
-            if BASE-0x100<=value<=END+0x100 or CANDIDATE_PTR_TABLE<=value<CANDIDATE_PTR_TABLE+28*4:
+            if BASE-0x100<=value<=END+0x100 or CANDIDATE_PTR_TABLE<=value<CANDIDATE_PTR_TABLE+28*4 or FLASH_TABLE<=value<FLASH_TABLE_END:
                 events.append((ins.address,loaddr,ins.address,value,"MOVW/MOVT"))
         continue
     # Memory ops using a register whose recent MOVW/MOVT constructed table addr.
@@ -69,7 +70,7 @@ for i,ins in enumerate(insns):
                     if prev.mnemonic.lower().startswith("movt") and prev.operands and prev.operands[0].type==ARM_OP_REG and prev.operands[0].reg==reg:
                         value=((prev.operands[1].imm&0xffff)<<16)|lo
                         effective=value+op.mem.disp
-                        if BASE-0x100<=effective<=END+0x100 or CANDIDATE_PTR_TABLE<=effective<CANDIDATE_PTR_TABLE+28*4:
+                        if BASE-0x100<=effective<=END+0x100 or CANDIDATE_PTR_TABLE<=effective<CANDIDATE_PTR_TABLE+28*4 or FLASH_TABLE<=effective<FLASH_TABLE_END:
                             events.append((ins.address,loaddr,prev.address,effective,ins.mnemonic+" "+ins.op_str))
                         break
 
@@ -78,7 +79,7 @@ literal_hits=[]
 for a in addrs:
     if a+3 not in mem: continue
     v=mem[a]|mem[a+1]<<8|mem[a+2]<<16|mem[a+3]<<24
-    if BASE-0x100<=v<=END+0x100 or CANDIDATE_PTR_TABLE<=v<CANDIDATE_PTR_TABLE+28*4:
+    if BASE-0x100<=v<=END+0x100 or CANDIDATE_PTR_TABLE<=v<CANDIDATE_PTR_TABLE+28*4 or FLASH_TABLE<=v<FLASH_TABLE_END:
         literal_hits.append((a,v))
 
 # Extract the 28 records from the known Flash display table.
