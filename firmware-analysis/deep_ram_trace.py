@@ -117,12 +117,29 @@ for a,t,txt in calls:
     if 0x08001700<=a<0x08002000 or 0x08033D00<=a<0x08034300 or 0x08043600<=a<0x08043A00:
         lines.append(f"- 0x{a:08X} -> "+(f"0x{t:08X}" if t is not None else "indirect/unknown")+f": {txt}")
 # Show startup/reset code and the register arguments at the NAVSCR formatter call.
-lines += ["","## Startup/reset disassembly (possible .data copy/zero-init path)",""]
-for x in insns:
-    if 0x08000000<=x.address<0x08000400:
-        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += ["","## Vector table and reset entry",""]
+def read32(a):
+    if all(x in mem for x in range(a,a+4)):
+        return sum(mem[a+j]<<(8*j) for j in range(4))
+    return None
+initial_sp=read32(0x08000000)
+reset_vec=read32(0x08000004)
+lines.append("- Initial MSP: "+(f"0x{initial_sp:08X}" if initial_sp is not None else "unavailable"))
+lines.append("- Reset vector: "+(f"0x{reset_vec:08X}" if reset_vec is not None else "unavailable"))
+if reset_vec is not None:
+    reset_pc=reset_vec&~1
+    lines.append(f"- Reset code begins at 0x{reset_pc:08X}")
+    lines.append("### Reset handler instructions")
+    for x in insns:
+        if reset_pc<=x.address<reset_pc+0x180:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines.append("### First 0x1B0 bytes as vector words")
+for a in range(0x08000000,0x080001B0,4):
+    v=read32(a)
+    if v is not None and (a==0x08000000 or a==0x08000004 or (v&0xFF000001)==0x08000001):
+        lines.append(f"- vector word @0x{a:08X}: 0x{v:08X}")
 lines += ["","## NDTP builder and task call-site context",""]
-for lo,hi in [(0x08034160,0x080341B0),(0x08043780,0x080437D0)]:
+for lo,hi in [(0x08034004,0x08034210),(0x08043780,0x080437D0)]:
     lines.append(f"### 0x{lo:08X}..0x{hi:08X}")
     for x in insns:
         if lo<=x.address<hi:
@@ -132,7 +149,7 @@ for lo,hi in [(0x08034160,0x080341B0),(0x08043780,0x080437D0)]:
 # window, including object bases and the proposed table range.
 ram_literal_hits=[]
 for a in flash:
-    if a+3 not in mem: continue
+    if a%4 or a+3 not in mem: continue
     v=mem[a]|mem[a+1]<<8|mem[a+2]<<16|mem[a+3]<<24
     if 0x20000080<=v<0x20000200:
         ram_literal_hits.append((a,v))
