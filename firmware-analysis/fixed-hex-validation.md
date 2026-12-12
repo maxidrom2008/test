@@ -7,7 +7,7 @@
 - Initial RAM pointer-table values matching the 28 Flash string pointers: 0/28.
 - Fix: redirect the formatter's table base to a new 28-entry Flash pointer array at 0x0800F100.
 - Pointer source: 0x0805C144 + 16*code_index + 8; all 28 target strings have a NUL terminator.
-- Formatter changed only 8 immediate bytes in MOVW/MOVT at 0x08033F06 and 0x08033F0C.
+- The MOVW/MOVT instruction pair occupies 8 bytes; 5 byte values actually differ at 0x08033F06 and 0x08033F0C.
 - Added exactly 112 bytes for the pointer array; no other addresses were added.
 - Generated Intel HEX checksums verified on every record; full byte-for-byte readback verified.
 - This patch is statically validated only; no physical device/server test has been performed.
