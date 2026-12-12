@@ -90,7 +90,7 @@ if mn[:4]!=["cmp","blo","cmp","bhi"]:
     raise RuntimeError(f"Range guard disassembly mismatch: {mn[:4]}")
 if helper_ins[8].mnemonic.lower() not in ("ldr.w","ldr"):
     raise RuntimeError("Pointer load instruction missing")
-if "0x80033f16" not in helper_ins[-1].op_str.lower():
+if "0x8033f16" not in helper_ins[-1].op_str.lower():
     raise RuntimeError("Helper does not branch back to formatter continuation")
 if "0xf134" not in helper_ins[10].op_str.lower() or "0x805" not in helper_ins[11].op_str.lower():
     raise RuntimeError("Invalid-code fallback pointer is not encoded correctly")
