@@ -126,6 +126,15 @@ initial_sp=read32(0x08000000)
 reset_vec=read32(0x08000004)
 lines.append("- Initial MSP: "+(f"0x{initial_sp:08X}" if initial_sp is not None else "unavailable"))
 lines.append("- Reset vector: "+(f"0x{reset_vec:08X}" if reset_vec is not None else "unavailable"))
+for a in (0x080002C4,0x080002C8):
+    v=read32(a)
+    lines.append(f"- Reset literal @0x{a:08X}: "+(f"0x{v:08X}" if v is not None else "unavailable"))
+lines += ["","## Startup initializer descriptor table near 0x080001E0","",
+          "The reset startup code calls a routine at 0x080001B4, which walks descriptors beginning at an address computed from 0x080001E0. The raw words below are shown to identify constructor/initializer targets; they are not assumed to be RAM-table initializers.",""]
+for a in range(0x080001E0,0x080002A0,4):
+    v=read32(a)
+    if v is not None:
+        lines.append(f"- 0x{a:08X}: 0x{v:08X}")
 if reset_vec is not None:
     reset_pc=reset_vec&~1
     lines.append(f"- Reset code begins at 0x{reset_pc:08X}")
