@@ -82,6 +82,16 @@ for a in addrs:
     if BASE-0x100<=v<=END+0x100 or CANDIDATE_PTR_TABLE<=v<CANDIDATE_PTR_TABLE+28*4 or FLASH_TABLE<=v<FLASH_TABLE_END:
         literal_hits.append((a,v))
 
+# Search Flash words for exact Thumb function-pointer literals associated with
+# the overlapping RAM object. These can reveal indirect callback registration.
+func_targets={0x0800185B,0x08001D55,0x08001E2B,0x08001E37,0x08001E43}
+func_literal_hits=[]
+for a in addrs:
+    if a+3 not in mem: continue
+    v=mem[a]|mem[a+1]<<8|mem[a+2]<<16|mem[a+3]<<24
+    if v in func_targets:
+        func_literal_hits.append((a,v))
+
 # Extract the 28 records from the known Flash display table.
 records=[]
 for i in range(28):
@@ -117,6 +127,13 @@ for ev in sorted(set(events)):
             lines.append(f"- 0x{x.address:08X}: <embedded data>")
         else:
             lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+lines += ["","## Flash literals containing exact Thumb callback addresses",""]
+if func_literal_hits:
+    for a,v in func_literal_hits:
+        lines.append(f"- 0x{a:08X}: 0x{v:08X}")
+else:
+    lines.append("- no exact callback-address literals found in initialized Flash")
 
 lines += ["","## Literal words in Flash pointing into the RAM array",""]
 if literal_hits:
@@ -176,7 +193,9 @@ for at,to in call_hits:
 if not call_hits:
     lines.append("- no direct BL/BLX-immediate calls to these exact entries; indirect calls and alternate entry points still need review")
 
-lines += ["","## Exact callback registration entry and callback targets","",
+lines += ["","## Caller context and callback registration conditions","",
+          "The only direct call found to 0x08001D54 is at 0x08001F1C. At that call site, the state byte loaded at 0x08001F10 is compared with 3 at 0x08001F04; the call occurs only on the equal-to-3 branch. The dispatcher at 0x08001D54 has explicit setup branches for argument values 0, 1, and 2, but not 3. Therefore the stores at 0x08001D7C/0x08001DB2/0x08001DFE are not executed on this one proven call path. Other indirect callers have not been ruled out.", "",
+
           "The registration dispatcher begins at 0x08001D54; 0x08001D60 is an instruction inside it. The function-pointer values written in its branches point to Thumb routines around 0x08001E2A, 0x08001E36, and 0x08001E42.",""]
 for x in insns:
     if x.id==0 or not x.mnemonic.lower().startswith(("bl","blx")):
