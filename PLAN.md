@@ -59,6 +59,8 @@
 
 Подробности: `firmware-analysis/call-path-2026.md`, `firmware-analysis/modem-send-path.md`, `firmware-analysis/cipsend-transport-comparison.md`, `firmware-analysis/network-path-findings.md`.
 
+Для следующего шага добавлен узконаправленный скрипт `firmware-analysis/trace_transport_path.py`. Он извлекает прямые BL/BLX call-sites к известным узлам и дизассемблирует окна вокруг NDTP builder, task handler, `0x08044E24` и modem TX helper `0x0804E800`. Workflow дополнен запуском этого скрипта и включением `transport-path-trace.md` в artifact.
+
 ## Как получить результаты и повторить анализ
 
 ### Локально
@@ -95,6 +97,7 @@ Workflow запускается при изменениях в `firmware-analysi
 ### Этап A — закрыть воспроизводимость и согласованность отчётов
 
 - [ ] Дождаться финального статуса run `49014967199` и проверить наличие свежего artifact.
+- [ ] Проверить новые workflow runs #67 (`49019139754`) и #68 (`49019151546`), запущенные после добавления transport trace.
 - [ ] Сверить выводы генераторов с сохранёнными Markdown-отчётами.
 - [ ] Устранить устаревшие/противоречивые формулировки в `ram-table-xrefs.md` и других отчётах (в частности, старое «No HEX patch has been made»).
 - [ ] Решить, какие generated reports хранить постоянно в Git, а какие оставлять только как Actions artifacts.
