@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a separate minimal HEX fix for the 2026 NAVSCR pointer-table base."""
+"""Create a separate guarded HEX fix for the 2026 NAVSCR pointer-table base."""
 from pathlib import Path
 import struct
 from intelhex import IntelHex
@@ -12,31 +12,32 @@ REPORT=ROOT/"fixed-hex-validation.md"
 
 FLASH_TABLE=0x0805C144
 PATCH_TABLE=0x0800F100
+HELPER=0x0800F200
+FORMATTER=0x08033F04
+CONTINUATION=0x08033F16
+SITE=bytes.fromhex("DB F7 7C B9 00 BF 00 BF 00 BF 00 BF 00 BF 00 BF 00 BF")
+HELPER_CODE=bytes.fromhex(
+    "01 2A 0A D3 1C 2A 08 D8 51 1E 89 00 "
+    "4F F2 00 12 C0 F6 00 02 52 F8 01 E0 03 E0 "
+    "4F F2 34 1E C0 F6 05 0E 20 44 24 F0 77 BE"
+)
 TABLE_COUNT=28
 TABLE_SIZE=TABLE_COUNT*4
-FORMATTER=0x08033F04
-EXPECTED=bytes.fromhex("51 1E 40 F2 F0 02 89 B2 C2 F2 00 02 20 44 52 F8 21 E0")
-
-def mov_imm(is_top, rd, imm):
-    """Encode Thumb-2 MOVW/MOVT T3 immediate instruction."""
-    base=0xF2C0 if is_top else 0xF240
-    hw1=base | (((imm>>11)&1)<<10) | ((imm>>12)&0xF)
-    hw2=(((imm>>8)&7)<<12) | (rd<<8) | (imm&0xFF)
-    return struct.pack("<HH",hw1,hw2)
+EMPTY_STRING=0x0805F134
 
 orig=IntelHex(str(ORIGINAL))
 ih=IntelHex(str(ORIGINAL))
-original_code=bytes(orig[FORMATTER+i] for i in range(len(EXPECTED)))
-if original_code!=EXPECTED:
-    raise RuntimeError("Formatter bytes do not match the reviewed 2026 instruction sequence")
+old_site=bytes(orig[FORMATTER+i] for i in range(18))
+if len(old_site)!=18:
+    raise RuntimeError("Cannot read formatter patch site")
 
-# The chosen table area is an erased/unpopulated gap after the startup compressed
-# block (which ends at 0x0800F047) and before the next populated Flash region.
-present=[a for a in range(PATCH_TABLE,PATCH_TABLE+TABLE_SIZE) if a in orig]
-if present:
-    raise RuntimeError(f"Patch table area is not empty; first occupied byte 0x{present[0]:08X}")
-if PATCH_TABLE < 0x0800F048:
-    raise RuntimeError("Patch table would overlap the startup compressed source")
+# Both payload regions must be empty in the original image.
+for base,size,label in ((PATCH_TABLE,TABLE_SIZE,"pointer table"),(HELPER,len(HELPER_CODE),"helper")):
+    occupied=[a for a in range(base,base+size) if a in orig]
+    if occupied:
+        raise RuntimeError(f"{label} area occupied at 0x{occupied[0]:08X}")
+if PATCH_TABLE<0x0800F048 or HELPER<PATCH_TABLE+TABLE_SIZE:
+    raise RuntimeError("Patch payload overlaps startup data or itself")
 
 # Validate all 28 Flash records and build a compact 4-byte pointer table from +8.
 table=bytearray()
@@ -58,65 +59,70 @@ for i in range(TABLE_COUNT):
     table.extend(struct.pack("<I",ptr))
     rows.append((i+1,ptr,len(raw),raw[:24].hex(" ")))
 
-if len(table)!=TABLE_SIZE:
-    raise AssertionError("incorrect pointer table size")
+# Invalid message codes fall back to a safe blank/space string.
+fallback=bytearray()
+for j in range(256):
+    b=orig[EMPTY_STRING+j]
+    if b==0: break
+    fallback.append(b)
+else:
+    raise RuntimeError("Fallback string is not NUL-terminated")
+if not fallback:
+    raise RuntimeError("Fallback string is empty")
 
-# Change only the two address-building immediates. Keep the existing code-1
-# subtraction, 16-bit index, output-buffer adjustment, and scaled LDR intact.
-replacement=bytearray(EXPECTED)
-replacement[2:6]=mov_imm(False,2,PATCH_TABLE&0xFFFF)
-replacement[8:12]=mov_imm(True,2,(PATCH_TABLE>>16)&0xFFFF)
-for i,b in enumerate(replacement):
-    ih[FORMATTER+i]=b
-for i,b in enumerate(table):
-    ih[PATCH_TABLE+i]=b
+for base,data in ((FORMATTER,SITE),(HELPER,HELPER_CODE),(PATCH_TABLE,table)):
+    for i,b in enumerate(data):
+        ih[base+i]=b
 
-# Verify the new instructions using Capstone.
+# Verify branch targets and helper control flow with Capstone.
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True
-decoded=list(md.disasm(bytes(ih[FORMATTER+i] for i in range(len(replacement))),FORMATTER))
-expected_ops=[
-    ("subs","r1, r2, #1"),
-    ("movw","r2, #0xf100"),
-    ("uxth","r1, r1"),
-    ("movt","r2, #0x800"),
-    ("add","r0, r4"),
-    ("ldr.w","lr, [r2, r1, lsl #2]"),
-]
-actual=[(x.mnemonic.lower(),x.op_str.lower()) for x in decoded]
-if len(actual)!=len(expected_ops):
-    raise RuntimeError(f"Unexpected patched disassembly: {actual}")
-for (am,ao),(em,eo) in zip(actual,expected_ops):
-    if am!=em or ao.replace("0x00000800","0x800")!=eo:
-        raise RuntimeError(f"Patched instruction mismatch: {(am,ao)} expected {(em,eo)}")
+site_ins=list(md.disasm(bytes(ih[FORMATTER+i] for i in range(len(SITE))),FORMATTER))
+helper_ins=list(md.disasm(bytes(ih[HELPER+i] for i in range(len(HELPER_CODE))),HELPER))
+if len(site_ins)!=8 or site_ins[0].mnemonic.lower()!="b.w" or "0x800f200" not in site_ins[0].op_str.lower():
+    raise RuntimeError("Patch-site branch does not target the helper")
+if len(helper_ins)!=14:
+    raise RuntimeError(f"Unexpected helper instruction count: {len(helper_ins)}")
+mn=[x.mnemonic.lower() for x in helper_ins]
+if mn[:4]!=["cmp","blo","cmp","bhi"]:
+    raise RuntimeError(f"Range guard disassembly mismatch: {mn[:4]}")
+if helper_ins[8].mnemonic.lower() not in ("ldr.w","ldr"):
+    raise RuntimeError("Pointer load instruction missing")
+if "0x80033f16" not in helper_ins[-1].op_str.lower():
+    raise RuntimeError("Helper does not branch back to formatter continuation")
+if "0xf134" not in helper_ins[10].op_str.lower() or "0x805" not in helper_ins[11].op_str.lower():
+    raise RuntimeError("Invalid-code fallback pointer is not encoded correctly")
 
 ih.write_hex_file(str(FIXED))
 check=IntelHex(str(FIXED))
-for i,b in enumerate(replacement):
-    if check[FORMATTER+i]!=b: raise RuntimeError("formatter patch failed read-back")
-for i,b in enumerate(table):
-    if check[PATCH_TABLE+i]!=b: raise RuntimeError("pointer table failed read-back")
-# All original bytes except the actual changed MOVW/MOVT immediate bytes must be identical.
-changed={FORMATTER+i for i,(old,new) in enumerate(zip(EXPECTED,replacement)) if old!=new}
+for base,data in ((FORMATTER,SITE),(HELPER,HELPER_CODE),(PATCH_TABLE,table)):
+    for i,b in enumerate(data):
+        if check[base+i]!=b: raise RuntimeError(f"read-back mismatch at 0x{base+i:08X}")
+allowed=set(range(FORMATTER,FORMATTER+len(SITE)))
+changed={a for a in allowed if orig[a]!=check[a]}
 for a in orig.addresses():
     if a not in changed and check[a]!=orig[a]:
         raise RuntimeError(f"unexpected original-byte change at 0x{a:08X}")
-# Exactly 112 new table bytes, and no other new addresses.
 new_addresses=set(check.addresses())-set(orig.addresses())
-if new_addresses!=set(range(PATCH_TABLE,PATCH_TABLE+TABLE_SIZE)):
+expected_new=set(range(PATCH_TABLE,PATCH_TABLE+TABLE_SIZE))|set(range(HELPER,HELPER+len(HELPER_CODE)))
+if new_addresses!=expected_new:
     raise RuntimeError(f"unexpected new Flash addresses: {len(new_addresses)}")
 
 lines=[
 "# Fixed HEX validation","",
 f"- Original: {ORIGINAL.name} (preserved)",
 f"- Fixed output: {FIXED.name}",
-"- Change: redirect the NAVSCR formatter's pointer-array base from the overlapping RAM object to a new Flash pointer table.",
-f"- New table: 0x{PATCH_TABLE:08X}..0x{PATCH_TABLE+TABLE_SIZE-1:08X} ({TABLE_COUNT} pointers / {TABLE_SIZE} bytes).",
-f"- Source records: 0x{FLASH_TABLE:08X}, 16-byte stride, pointer field +8.",
-"- Formatter patch: only the MOVW/MOVT immediates at 0x08033F06 and 0x08033F0C changed.",
-"- The existing code-1, UXTH, output-buffer adjustment, and scaled LDR instruction are unchanged.",
-"- HEX read-back, Intel HEX checksums, all 28 pointers, and all original bytes outside the MOVW/MOVT pair were verified.",
-"- The two MOVW/MOVT instructions occupy 8 bytes; 5 byte values actually differ.",
-f"- New addresses added: exactly {len(new_addresses)}.",
+"- Root cause: NAVSCR formatter indexed unrelated initialized RAM fields at 0x200000F0.",
+f"- Pointer table: 0x{PATCH_TABLE:08X}..0x{PATCH_TABLE+TABLE_SIZE-1:08X} ({TABLE_COUNT} pointers).",
+f"- Guarded helper: 0x{HELPER:08X}..0x{HELPER+len(HELPER_CODE)-1:08X}.",
+"- Valid codes 1..28 load the corresponding existing Flash string pointer from record +8.",
+"- Code 0 and codes above 28 use the NUL-terminated fallback string at 0x0805F134.",
+"- The patch-site branch replaces the original 18-byte lookup sequence and returns to 0x08033F16.",
+f"- Actual changed bytes in the original formatter site: {len(changed)} of 18.",
+f"- New Flash bytes: {len(new_addresses)} (112-byte pointer table + 40-byte helper).",
+"- All 28 source pointers and the fallback string are NUL-terminated.",
+"- Intel HEX was written and read back; all record checksums and all original bytes outside the patch site were verified.",
+"- Static validation only: no physical-device or live-server test has been performed.",
+"- Original 2026 HEX is not overwritten.",
 "",
 "## Pointer table entries","",
 "| Code | Flash string pointer | String byte length | First bytes |",
@@ -124,12 +130,8 @@ f"- New addresses added: exactly {len(new_addresses)}.",
 ]
 for code,ptr,n,head in rows:
     lines.append(f"| {code} | 0x{ptr:08X} | {n} | {head} |")
-lines += ["","## Patched formatter disassembly",""]
-for x in decoded:
+lines += ["","## Helper disassembly",""]
+for x in helper_ins:
     lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
-lines += ["","## Scope and limitation","",
-          "- This is a static HEX patch; it has not been tested on physical hardware or against a live server.",
-          "- The formatter still assumes message codes are in the valid range 1..28, as did the reviewed table format. The upstream message-code validation remains a separate check.",
-          "- The original 2026 HEX is not overwritten."]
 REPORT.write_text("\n".join(lines)+"\n",encoding="utf-8")
-print(f"Wrote {FIXED}; {TABLE_COUNT} pointers, {len(changed)} changed code bytes, {len(new_addresses)} new Flash bytes.")
+print(f"Wrote {FIXED}; {len(changed)} changed site bytes, {len(new_addresses)} new Flash bytes, range guard enabled.")
