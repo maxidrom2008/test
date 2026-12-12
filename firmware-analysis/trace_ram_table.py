@@ -146,6 +146,34 @@ for i in range(28):
         lines.append(f"| {i+1} | 0x{a:08X} | 0x{v:08X} | {label.replace('|','/')} |")
     else:
         lines.append(f"| {i+1} | 0x{a:08X} | — | missing bytes |")
+lines += ["","## Startup and RAM-object routines: instruction windows",""]
+def dump_window(start,end):
+    lines.append(f"### 0x{start:08X}..0x{end:08X}")
+    for x in insns:
+        if start <= x.address < end:
+            if x.id==0:
+                lines.append(f"- 0x{x.address:08X}: <embedded data>")
+            else:
+                lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+dump_window(0x080017E0,0x08001920)
+dump_window(0x08001D20,0x08001E20)
+
+# Resolve direct Thumb BL/BLX-immediate call sites into the two suspect routines.
+suspects={0x08001870,0x08001D60,0x08001871,0x08001D61}
+lines += ["","## Direct calls into suspect routine entries",""]
+call_hits=[]
+for x in insns:
+    if x.id==0:
+        continue
+    if x.mnemonic.lower().startswith(("bl","blx")):
+        for op in x.operands:
+            if op.type==ARM_OP_IMM and (op.imm & ~1) in suspects:
+                call_hits.append((x.address,op.imm))
+for at,to in call_hits:
+    lines.append(f"- 0x{at:08X} calls 0x{to:08X}")
+if not call_hits:
+    lines.append("- no direct call with these candidate entry addresses; callers may target an earlier/later entry or use an indirect function pointer")
+
 lines += ["","## Important limits","",
 "- This scan does not infer initial RAM contents from the HEX image.",
 "- A MOVW/MOVT hit identifies a code reference, not necessarily a write. Inspect the instruction and control flow before classifying it.",
