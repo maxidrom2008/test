@@ -19,9 +19,13 @@ jobs:
         run: python -m pip install intelhex capstone
       - name: Compare HEX images and scan Thumb code
         run: python firmware-analysis/analyze.py
+      - name: Trace NAVSCR RAM pointer table references
+        run: python firmware-analysis/trace_ram_table.py
       - uses: actions/upload-artifact@v4
         with:
           name: gd32f450-analysis-report
-          path: firmware-analysis/automated-analysis.md
+          path: |
+            firmware-analysis/automated-analysis.md
+            firmware-analysis/ram-table-xrefs.md
           if-no-files-found: error
           retention-days: 30
