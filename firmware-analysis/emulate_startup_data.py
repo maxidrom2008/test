@@ -69,7 +69,7 @@ for i in range(28):
     txt=""
     if FLASH_BASE<=rp<FLASH_BASE+FLASH_SIZE:
         raw=bytes(uc.mem_read(rp,96))
-        end=raw.find(b"\\0")
+        end=raw.find(b"\0")
         candidate=raw[:end if end>=0 else len(raw)]
         if candidate and all(32<=b<=126 for b in candidate):
             txt=candidate.decode("ascii","replace")
