@@ -176,6 +176,18 @@ dump_window(0x080017E0,0x08001920)
 dump_window(0x08001C50,0x08001D54)
 dump_window(0x08001D20,0x08001E80)
 dump_window(0x08001EE0,0x08001F80)
+dump_window(0x080033E0,0x08003400)
+dump_window(0x08033EC0,0x08033F90)
+
+# Compare the old formatter's exact lookup sequence with the new one.
+old_hex=IntelHex(str(ROOT/"ASN_GD32F450_rev95_2025-07-14.hex"))
+old_lines=["","## 2025 formatter disassembly (comparison reference)",""]
+old_start,old_end=0x08038B20,0x08038C10
+old_data=bytes(old_hex[a] for a in range(old_start,old_end))
+for x in md.disasm(old_data,old_start):
+    old_lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += old_lines
+
 
 # Resolve direct Thumb BL/BLX-immediate call sites into the two suspect routines.
 suspects={0x0800185A,0x08001D54,0x08001E2A,0x0800185B,0x08001D55,0x08001E2B}
