@@ -12,6 +12,7 @@ OUT=ROOT/"ram-table-xrefs.md"
 BASE=0x200000F0
 END=BASE+28*4
 FLASH_TABLE=0x0805C144
+CANDIDATE_PTR_TABLE=0x0805C864
 
 ih=IntelHex(str(HEX))
 mem={a:ih[a] for a in ih.addresses()}
@@ -54,7 +55,7 @@ for i,ins in enumerate(insns):
         if reg in last_movw and ins.address-last_movw[reg][0]<=32:
             loaddr,lo=last_movw[reg]
             value=((ops[1].imm&0xffff)<<16)|lo
-            if BASE-0x100<=value<=END+0x100:
+            if BASE-0x100<=value<=END+0x100 or CANDIDATE_PTR_TABLE<=value<CANDIDATE_PTR_TABLE+28*4:
                 events.append((ins.address,loaddr,ins.address,value,"MOVW/MOVT"))
         continue
     # Memory ops using a register whose recent MOVW/MOVT constructed table addr.
@@ -68,7 +69,7 @@ for i,ins in enumerate(insns):
                     if prev.mnemonic.lower().startswith("movt") and prev.operands and prev.operands[0].type==ARM_OP_REG and prev.operands[0].reg==reg:
                         value=((prev.operands[1].imm&0xffff)<<16)|lo
                         effective=value+op.mem.disp
-                        if BASE-0x100<=effective<=END+0x100:
+                        if BASE-0x100<=effective<=END+0x100 or CANDIDATE_PTR_TABLE<=effective<CANDIDATE_PTR_TABLE+28*4:
                             events.append((ins.address,loaddr,prev.address,effective,ins.mnemonic+" "+ins.op_str))
                         break
 
@@ -77,7 +78,7 @@ literal_hits=[]
 for a in addrs:
     if a+3 not in mem: continue
     v=mem[a]|mem[a+1]<<8|mem[a+2]<<16|mem[a+3]<<24
-    if BASE-0x100<=v<=END+0x100:
+    if BASE-0x100<=v<=END+0x100 or CANDIDATE_PTR_TABLE<=v<CANDIDATE_PTR_TABLE+28*4:
         literal_hits.append((a,v))
 
 # Extract the 28 records from the known Flash display table.
@@ -125,6 +126,25 @@ lines += ["","## Flash display table raw pointer fields","",
 "| Index | Record address | +0 | +4 | +8 | +12 |","|---:|---:|---:|---:|---:|---:|"]
 for idx,a,w in records:
     lines.append(f"| {idx} | 0x{a:08X} | "+" | ".join("—" if v is None else f"0x{v:08X}" for v in w)+" |")
+lines += ["","## Candidate contiguous Flash pointer array at 0x0805C864","",
+"This address is tested as a hypothesis only. Every word is checked for a plausible NUL-terminated printable string target; the table is not assumed valid.","",
+"| Index | Pointer word | Target | Printable string |","|---:|---:|---:|---|"]
+for i in range(28):
+    a=CANDIDATE_PTR_TABLE+i*4
+    if all(x in mem for x in range(a,a+4)):
+        v=sum(mem[a+j]<<(8*j) for j in range(4))
+        out=[]; valid=True; terminated=False
+        for j in range(80):
+            c=mem.get(v+j)
+            if c is None: valid=False; break
+            if c==0: terminated=True; break
+            if 32<=c<=126: out.append(chr(c))
+            else: valid=False; break
+        if not valid or not out or not terminated: label="(not a printable string)"
+        else: label="".join(out)
+        lines.append(f"| {i+1} | 0x{a:08X} | 0x{v:08X} | {label.replace('|','/')} |")
+    else:
+        lines.append(f"| {i+1} | 0x{a:08X} | — | missing bytes |")
 lines += ["","## Important limits","",
 "- This scan does not infer initial RAM contents from the HEX image.",
 "- A MOVW/MOVT hit identifies a code reference, not necessarily a write. Inspect the instruction and control flow before classifying it.",
