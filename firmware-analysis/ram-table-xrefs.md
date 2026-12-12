@@ -41,3 +41,13 @@ A separate hypothesized contiguous pointer table at `0x0805C864` is mostly point
 ## Patch decision
 
 No HEX patch has been made. Changing the formatter to read the Flash table, or overwriting the callback pointers, without resolving the RAM object lifetimes could break unrelated subsystems. The next decisive step is to identify the functions containing `0x08001870` and `0x08001D6C`, trace their callers/initialization order, and inspect indirect copy/fill routines that could populate the array.
+
+## Follow-up: callback table is also reached from an interrupt vector
+
+- Flash word at `0x08000188` contains Thumb address `0x0800185B`; this is a vector-table entry pointing to handler code at `0x0800185A`.
+- That handler reads the global object based at `0x200000AC`: it loads a callback from offset `+0x44` (absolute `0x200000F0`) and calls it with `BLX`; in a second path it loads offset `+0x48` (absolute `0x200000F4`) and branches to it with `BX`.
+- Thus the first two words that NAVSCR treats as message-string pointers are also used by an interrupt handler as executable callback pointers. This is stronger than a coincidental address overlap: the same RAM words have two incompatible interpretations in the static code.
+- The scan's recovered absolute-address stores into the NAVSCR interval include the callback write at `0x2000015C` and no obvious bulk initializer for the 28 slots. It does not exclude indirect writes or an intentional lifetime/union arrangement.
+- The only direct call found to dispatcher `0x08001D54` is `0x08001F1C`, on a state-equals-3 path. That call passes 3, while the dispatcher's pointer-writing branches are for 0, 1, and 2. Therefore do not assume the writes at `0x08001D7C/0x08001DB2/0x08001DFE` occur on this call; other indirect callers remain untraced.
+
+**Assessment:** the 2026 formatter's RAM base `0x200000F0` is now a high-confidence defect candidate because slots 0 and 1 are demonstrably consumed as ISR callbacks, not ordinary string pointers. It is not yet a complete runtime proof: the remaining question is whether the NAVSCR formatter runs while those callback values are still present, or whether the memory is deliberately repurposed before message formatting. No HEX bytes have been changed.
