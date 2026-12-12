@@ -38,9 +38,11 @@ These references align with the previously identified UI/menu table consumers. T
 
 A separate hypothesized contiguous pointer table at `0x0805C864` is mostly pointers to `0x0805F134`, which is an empty string in the image. It is not a valid replacement table and must not be used for a patch.
 
-## Patch decision
+## Initial patch decision (historical)
 
-No HEX patch has been made. Changing the formatter to read the Flash table, or overwriting the callback pointers, without resolving the RAM object lifetimes could break unrelated subsystems. The next decisive step is to identify the functions containing `0x08001870` and `0x08001D6C`, trace their callers/initialization order, and inspect indirect copy/fill routines that could populate the array.
+At the time of this first xref pass, no HEX patch had been made. The report correctly deferred patching until RAM initialization and object lifetime were understood. This statement is historical and is superseded by the startup reconstruction and separate FIXED HEX described below and in `fixed-hex-validation.md`.
+
+The original concern about lifecycle remains relevant to runtime validation: the patch redirects only the NAVSCR formatter lookup and must still be tested alongside ISR/callback behavior on the target device.
 
 ## Follow-up: callback table is also reached from an interrupt vector
 
