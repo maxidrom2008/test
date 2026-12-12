@@ -23,11 +23,16 @@ jobs:
         run: |
           python firmware-analysis/trace_ram_table.py
           cat firmware-analysis/ram-table-xrefs.md
+      - name: Deep trace RAM object reads and writes
+        run: |
+          python firmware-analysis/deep_ram_trace.py
+          cat firmware-analysis/deep-ram-trace.md
       - uses: actions/upload-artifact@v4
         with:
           name: gd32f450-analysis-report
           path: |
             firmware-analysis/automated-analysis.md
             firmware-analysis/ram-table-xrefs.md
+            firmware-analysis/deep-ram-trace.md
           if-no-files-found: error
           retention-days: 30
