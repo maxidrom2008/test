@@ -38,8 +38,10 @@ The 2026 lookup interprets `0x200000F0 + 4*(code-1)` as a pointer-to-string arra
 
 The first two table words therefore have a second, incompatible executable-callback use in the static image. This is a high-confidence address/layout collision candidate, but not yet proof of the runtime contents at the exact moment NAVSCR formats a message.
 
-## Patch status and next proof
+## Patch status
 
-No HEX patch has been made. The safe correction depends on proving the intended source of the new string pointer and the runtime lifetime of the RAM object. The old Flash table at `0x0805C144` still has 28 records with pointer fields at +8 and +12, but simply changing the new formatter's base address is not sufficient because the new lookup uses a 4-byte stride while the Flash records use a 16-byte stride.
+The startup RAM image was reconstructed from the compressed-data descriptor and compared against the Flash strings: 0/28 RAM words match the corresponding Flash +8 pointers. The RAM area is a global data object containing callback addresses and unrelated fields.
 
-Next, trace the NDTP builder's message-code source and any indirect initialization/copy into `0x200000F0..0x2000015F`. Preserve the original HEX and only create a separate patched image after those facts are established.
+A separate fixed HEX has now been created. It adds a 28-entry pointer array at `0x0800F100` using the existing Flash table's +8 fields and redirects the 2026 formatter's MOVW/MOVT base from `0x200000F0` to `0x0800F100`. The LDR stride remains four bytes, so it now indexes the compact pointer array correctly. The original HEX is preserved.
+
+See `startup-data-decode.md` and `fixed-hex-validation.md` for the data reconstruction and validation. The patch is statically checked but still requires physical-device testing. The code field at `record + 0x5DE` is assumed to remain in the existing valid range 1–28.
