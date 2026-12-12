@@ -42,6 +42,8 @@ for s,e in runs:
 events=[]
 last_movw={}
 for i,ins in enumerate(insns):
+    if ins.id == 0:  # Capstone SKIPDATA pseudo-instruction
+        continue
     mnem=ins.mnemonic.lower()
     ops=ins.operands
     if mnem.startswith("movw") and len(ops)>=2 and ops[0].type==ARM_OP_REG and ops[1].type==ARM_OP_IMM:
