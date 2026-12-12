@@ -156,11 +156,11 @@ def dump_window(start,end):
             else:
                 lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
 dump_window(0x080017E0,0x08001920)
-dump_window(0x08001D20,0x08001E20)
+dump_window(0x08001D20,0x08001E80)
 
 # Resolve direct Thumb BL/BLX-immediate call sites into the two suspect routines.
-suspects={0x08001870,0x08001D60,0x08001871,0x08001D61}
-lines += ["","## Direct calls into suspect routine entries",""]
+suspects={0x0800185A,0x08001D54,0x08001E2A,0x0800185B,0x08001D55,0x08001E2B}
+lines += ["","## Direct calls into exact routine entries (Thumb bit masked)",""]
 call_hits=[]
 for x in insns:
     if x.id==0:
@@ -172,7 +172,16 @@ for x in insns:
 for at,to in call_hits:
     lines.append(f"- 0x{at:08X} calls 0x{to:08X}")
 if not call_hits:
-    lines.append("- no direct call with these candidate entry addresses; callers may target an earlier/later entry or use an indirect function pointer")
+    lines.append("- no direct BL/BLX-immediate calls to these exact entries; indirect calls and alternate entry points still need review")
+
+lines += ["","## Exact callback registration entry and callback targets","",
+          "The registration dispatcher begins at 0x08001D54; 0x08001D60 is an instruction inside it. The function-pointer values written in its branches point to Thumb routines around 0x08001E2A, 0x08001E36, and 0x08001E42.",""]
+for x in insns:
+    if x.id==0 or not x.mnemonic.lower().startswith(("bl","blx")):
+        continue
+    for op in x.operands:
+        if op.type==ARM_OP_IMM and (op.imm & ~1) in {0x08001D54,0x0800185A,0x08001E2A,0x08001E36,0x08001E42}:
+            lines.append(f"- call at 0x{x.address:08X} -> 0x{op.imm:08X}")
 
 lines += ["","## Important limits","",
 "- This scan does not infer initial RAM contents from the HEX image.",
