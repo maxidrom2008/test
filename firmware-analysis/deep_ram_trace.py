@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Second-pass conservative Thumb data-flow scan for RAM object initialization.
+
+Tracks immediate constants, MOVW/MOVT, PC-relative literal loads, register moves,
+and simple ADD/SUB immediates. Reports every load/store whose effective address
+can be resolved into the suspect globals and every call site to their consumers.
+This is static evidence only; it does not emulate runtime branches.
+"""
+from pathlib import Path
+from collections import defaultdict
+from intelhex import IntelHex
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS
+from capstone.arm import ARM_OP_IMM, ARM_OP_MEM, ARM_OP_REG
+
+ROOT=Path("firmware-analysis")
+HEX=ROOT/"ASN_GD32F450_rev95_2026-11-09.hex"
+OUT=ROOT/"deep-ram-trace.md"
+ih=IntelHex(str(HEX))
+mem={a:ih[a] for a in ih.addresses()}
+md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True; md.skipdata=True
+flash=sorted(a for a in mem if 0x08000000<=a<0x09000000)
+runs=[]
+if flash:
+    s=p=flash[0]
+    for a in flash[1:]:
+        if a!=p+1:
+            if p-s>=8:runs.append((s,p+1))
+            s=a
+        p=a
+    if p-s>=8:runs.append((s,p+1))
+insns=[]
+for s,e in runs:
+    insns.extend(md.disasm(bytes(mem[a] for a in range(s,e)),s))
+insns.sort(key=lambda x:x.address)
+
+# Resolve PC-relative literal pool words and perform a conservative linear
+# register-constant propagation. Clear state at discontinuities and calls.
+TARGET_LO,TARGET_HI=0x20000080,0x20000200
+regs={}
+events=[]
+calls=[]
+prev_end=None
+for ins in insns:
+    if ins.id==0:
+        regs.clear(); prev_end=None; continue
+    if prev_end is not None and ins.address!=prev_end:
+        regs.clear()
+    prev_end=ins.address+ins.size
+    m=ins.mnemonic.lower(); ops=ins.operands
+    # Destination register constant updates.
+    if len(ops)>=2 and ops[0].type==ARM_OP_REG:
+        rd=ops[0].reg
+        val=None
+        if m.startswith(("movw","movs","mov")) and ops[1].type==ARM_OP_IMM:
+            imm=ops[1].imm
+            if m.startswith("movw"): val=imm&0xffff
+            elif m.startswith("movs"): val=imm&0xffffffff
+            elif m=="mov": val=imm&0xffffffff
+        elif m.startswith("movt") and ops[1].type==ARM_OP_IMM:
+            if rd in regs: val=((ops[1].imm&0xffff)<<16)|(regs[rd]&0xffff)
+        elif m.startswith("ldr") and ops[1].type==ARM_OP_MEM:
+            memop=ops[1].mem
+            if memop.base==md.reg_name(16) or md.reg_name(memop.base)=="pc":
+                lit=((ins.address+4)&~3)+memop.disp
+                if all(a in mem for a in range(lit,lit+4)):
+                    val=sum(mem[lit+j]<<(8*j) for j in range(4))
+            elif memop.base in regs and memop.index==0:
+                ea=(regs[memop.base]+memop.disp)&0xffffffff
+                if all(a in mem for a in range(ea,ea+4)):
+                    val=sum(mem[ea+j]<<(8*j) for j in range(4))
+        elif m.startswith(("add","adds","sub","subs")) and ops[1].type==ARM_OP_REG:
+            src=regs.get(ops[1].reg)
+            imm=next((o.imm for o in ops[2:] if o.type==ARM_OP_IMM),None)
+            if src is not None and imm is not None:
+                val=(src+imm if m.startswith("add") else src-imm)&0xffffffff
+        elif m.startswith("ldr") and ops[1].type==ARM_OP_REG:
+            val=regs.get(ops[1].reg)
+        if val is not None: regs[rd]=val
+        elif m.startswith(("ldr","mov","add","sub","adr","eor","orr","and")): regs.pop(rd,None)
+
+    # Resolve all memory operands (including writes) against tracked base/index.
+    for op in ops:
+        if op.type!=ARM_OP_MEM: continue
+        base=regs.get(op.mem.base)
+        index=regs.get(op.mem.index) if op.mem.index else 0
+        if base is None: continue
+        ea=(base+index+op.mem.disp)&0xffffffff
+        if TARGET_LO<=ea<TARGET_HI:
+            direction="WRITE" if m.startswith(("str","stm","push")) else "READ"
+            events.append((ins.address,ea,direction,ins.mnemonic+" "+ins.op_str))
+    if m.startswith(("bl","blx")):
+        target=None
+        for op in ops:
+            if op.type==ARM_OP_IMM: target=op.imm&~1
+        calls.append((ins.address,target,ins.mnemonic+" "+ins.op_str))
+        # Caller-saved values are not trusted across calls.
+        for r in list(regs):
+            if md.reg_name(r) in ("r0","r1","r2","r3","r12","lr"): regs.pop(r,None)
+
+lines=["# Deep static trace of suspect RAM globals","",
+       f"Decoded {len(insns):,} Thumb instructions from {len(runs)} contiguous Flash ranges.",
+       "This pass resolves MOVW/MOVT, PC-relative literal loads, register moves, and simple immediate arithmetic. It is conservative and does not emulate branches or indirect calls.","",
+       "## Every resolved access to 0x20000080..0x200001FF",""]
+for a,ea,d,txt in sorted(set(events)):
+    lines.append(f"- 0x{a:08X}: {d} [0x{ea:08X}] — {txt}")
+if not events: lines.append("- no accesses resolved")
+lines += ["","## Resolved writes into NAVSCR candidate array 0x200000F0..0x2000015F",""]
+writes=[x for x in events if x[2]=="WRITE" and 0x200000F0<=x[1]<0x20000160]
+for a,ea,d,txt in sorted(set(writes)):
+    lines.append(f"- 0x{a:08X} -> 0x{ea:08X}: {txt}")
+if not writes: lines.append("- no direct writes resolved by this pass")
+lines += ["","## Calls in nearby code regions",""]
+for a,t,txt in calls:
+    if 0x08001700<=a<0x08002000 or 0x08033D00<=a<0x08034300 or 0x08043600<=a<0x08043A00:
+        lines.append(f"- 0x{a:08X} -> "+(f"0x{t:08X}" if t is not None else "indirect/unknown")+f": {txt}")
+lines += ["","## Interpretation guardrails","",
+          "- A reported WRITE is a statically resolved instruction address, not proof the branch executes.",
+          "- Missing writes do not rule out STM with unresolved base, DMA, generic memcpy, or pointer-based initialization.",
+          "- Reads of the first words by the interrupt handler and by the formatter remain a strong alias candidate; lifetime must be established.",
+          "- No firmware bytes are modified."]
+OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
+print(f"Wrote {OUT}: {len(events)} resolved accesses, {len(writes)} writes in NAVSCR range.")
