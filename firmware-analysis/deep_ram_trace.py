@@ -51,13 +51,16 @@ for ins in insns:
     if len(ops)>=2 and ops[0].type==ARM_OP_REG:
         rd=ops[0].reg
         val=None
-        if m.startswith(("movw","movs","mov")) and ops[1].type==ARM_OP_IMM:
-            imm=ops[1].imm
-            if m.startswith("movw"): val=imm&0xffff
-            elif m.startswith("movs"): val=imm&0xffffffff
-            elif m=="mov": val=imm&0xffffffff
-        elif m.startswith("movt") and ops[1].type==ARM_OP_IMM:
+        if m.startswith("movt") and ops[1].type==ARM_OP_IMM:
             if rd in regs: val=((ops[1].imm&0xffff)<<16)|(regs[rd]&0xffff)
+        elif m.startswith("movw") and ops[1].type==ARM_OP_IMM:
+            val=ops[1].imm&0xffff
+        elif m.startswith("movs") and ops[1].type==ARM_OP_IMM:
+            val=ops[1].imm&0xffffffff
+        elif m=="mov" and ops[1].type==ARM_OP_IMM:
+            val=ops[1].imm&0xffffffff
+        elif m=="mov" and ops[1].type==ARM_OP_REG:
+            val=regs.get(ops[1].reg)
         elif m.startswith("ldr") and ops[1].type==ARM_OP_MEM:
             memop=ops[1].mem
             if memop.base==md.reg_name(16) or md.reg_name(memop.base)=="pc":
