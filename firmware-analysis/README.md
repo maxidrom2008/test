@@ -48,6 +48,9 @@
 - [Проверка Intel HEX и карта отличий](hex-diff-report.md)
 - [Проверки сетевых строк и протокольных признаков](network-path-findings.md)
 - [Переход таблицы сообщений с Flash на RAM](table-migration-analysis.md)
+- [Call graph NAVSCR/NDTP 2026](call-path-2026.md)
+- [Путь CIPSEND/CIPOPEN до модемного TX](modem-send-path.md)
+- [Сравнение CIPSEND-транспорта 2025/2026](cipsend-transport-comparison.md)
 
 ## 6. Ограничения
 
