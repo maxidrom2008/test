@@ -34,7 +34,7 @@ def decode(src_addr, out_len):
 
         lit=ctrl&7
         if lit==0:
-            if p not in mem: raise ValueError("missing literal run length")
+            if p not in mem: raise ValueError(f"missing literal run length at 0x{p:08X}; output={len(out)}; command={steps}; ctrl=0x{ctrl:02X}")
             lit=mem[p]; p+=1
         lit-=1
         if lit<0: raise ValueError("negative literal run")
@@ -44,7 +44,7 @@ def decode(src_addr, out_len):
             out.append(mem[p]); p+=1
             if len(out)>out_len: raise ValueError("literal run exceeds destination")
 
-        run=(ctrl>>4)
+        run=(ctrl>>4)\n        if run&8: run-=16
         if run==0:
             if p not in mem: raise ValueError("missing match/zero run length")
             run=mem[p]; p+=1
@@ -105,7 +105,7 @@ f"- Destination: 0x{dst:08X}",
 f"- Output length: 0x{length:X} ({length} bytes)",
 f"- Decompressor entry: 0x{init:08X}",
 f"- Compressed bytes consumed: {end_src-src}",
-f"- Decoder commands: {commands}",
+f"- Decoder commands: {commands}",\n"- First 64 compressed bytes: "+" ".join(f"{mem[src+i]:02X}" for i in range(64)),
 f"- Decompressed bytes: {len(image)}",
 "",
 "## NAVSCR RAM table vs Flash table +8 pointer field","",
