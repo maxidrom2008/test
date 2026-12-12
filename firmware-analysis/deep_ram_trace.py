@@ -116,6 +116,31 @@ lines += ["","## Calls in nearby code regions",""]
 for a,t,txt in calls:
     if 0x08001700<=a<0x08002000 or 0x08033D00<=a<0x08034300 or 0x08043600<=a<0x08043A00:
         lines.append(f"- 0x{a:08X} -> "+(f"0x{t:08X}" if t is not None else "indirect/unknown")+f": {txt}")
+# Show startup/reset code and the register arguments at the NAVSCR formatter call.
+lines += ["","## Startup/reset disassembly (possible .data copy/zero-init path)",""]
+for x in insns:
+    if 0x08000000<=x.address<0x08000400:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += ["","## NDTP builder and task call-site context",""]
+for lo,hi in [(0x08034160,0x080341B0),(0x08043780,0x080437D0)]:
+    lines.append(f"### 0x{lo:08X}..0x{hi:08X}")
+    for x in insns:
+        if lo<=x.address<hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+# Search initialized Flash for little-endian words in the suspect RAM-object
+# window, including object bases and the proposed table range.
+ram_literal_hits=[]
+for a in flash:
+    if a+3 not in mem: continue
+    v=mem[a]|mem[a+1]<<8|mem[a+2]<<16|mem[a+3]<<24
+    if 0x20000080<=v<0x20000200:
+        ram_literal_hits.append((a,v))
+lines += ["","## Flash words containing RAM addresses in 0x20000080..0x200001FF",""]
+for a,v in ram_literal_hits:
+    lines.append(f"- 0x{a:08X}: 0x{v:08X}")
+if not ram_literal_hits: lines.append("- none found")
+
 lines += ["","## Interpretation guardrails","",
           "- A reported WRITE is a statically resolved instruction address, not proof the branch executes.",
           "- Missing writes do not rule out STM with unresolved base, DMA, generic memcpy, or pointer-based initialization.",
