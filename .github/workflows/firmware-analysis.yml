@@ -27,6 +27,10 @@ jobs:
         run: |
           python firmware-analysis/deep_ram_trace.py
           cat firmware-analysis/deep-ram-trace.md
+      - name: Decode startup RAM image and verify NAVSCR pointers
+        run: |
+          python firmware-analysis/decode_startup_data.py
+          cat firmware-analysis/startup-data-decode.md
       - uses: actions/upload-artifact@v4
         with:
           name: gd32f450-analysis-report
@@ -34,5 +38,6 @@ jobs:
             firmware-analysis/automated-analysis.md
             firmware-analysis/ram-table-xrefs.md
             firmware-analysis/deep-ram-trace.md
+            firmware-analysis/startup-data-decode.md
           if-no-files-found: error
           retention-days: 30
