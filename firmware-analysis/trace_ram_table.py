@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Trace code references and writes around the 2026 NAVSCR RAM pointer table."""
+from pathlib import Path
+from collections import defaultdict
+from intelhex import IntelHex
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS
+from capstone.arm import ARM_OP_IMM, ARM_OP_MEM, ARM_OP_REG
+
+ROOT=Path("firmware-analysis")
+HEX=ROOT/"ASN_GD32F450_rev95_2026-11-09.hex"
+OUT=ROOT/"ram-table-xrefs.md"
+BASE=0x200000F0
+END=BASE+28*4
+FLASH_TABLE=0x0805C144
+
+ih=IntelHex(str(HEX))
+mem={a:ih[a] for a in ih.addresses()}
+md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS)
+md.detail=True
+
+# Only disassemble contiguous initialized Flash runs, avoiding fake instructions
+# across sparse HEX holes.
+addrs=sorted(a for a in mem if 0x08000000<=a<0x09000000)
+runs=[]
+if addrs:
+    s=p=addrs[0]
+    for a in addrs[1:]:
+        if a!=p+1:
+            if p-s>=8:runs.append((s,p+1))
+            s=a
+        p=a
+    if p-s>=8:runs.append((s,p+1))
+
+insns=[]
+for s,e in runs:
+    data=bytes(mem[a] for a in range(s,e))
+    insns.extend(md.disasm(data,s))
+
+# Reconstruct MOVW/MOVT address materialization per register in a short
+# instruction window. Record direct references into the RAM table region.
+events=[]
+last_movw={}
+for i,ins in enumerate(insns):
+    mnem=ins.mnemonic.lower()
+    ops=ins.operands
+    if mnem.startswith("movw") and len(ops)>=2 and ops[0].type==ARM_OP_REG and ops[1].type==ARM_OP_IMM:
+        last_movw[ops[0].reg]=(ins.address,ops[1].imm & 0xffff)
+        continue
+    if mnem.startswith("movt") and len(ops)>=2 and ops[0].type==ARM_OP_REG and ops[1].type==ARM_OP_IMM:
+        reg=ops[0].reg
+        if reg in last_movw and ins.address-last_movw[reg][0]<=32:
+            loaddr,lo=last_movw[reg]
+            value=((ops[1].imm&0xffff)<<16)|lo
+            if BASE-0x100<=value<=END+0x100:
+                events.append((ins.address,loaddr,ins.address,value,"MOVW/MOVT"))
+        continue
+    # Memory ops using a register whose recent MOVW/MOVT constructed table addr.
+    for op in ops:
+        if op.type==ARM_OP_MEM and op.mem.base!=0:
+            reg=op.mem.base
+            if reg in last_movw and ins.address-last_movw[reg][0]<=32:
+                loaddr,lo=last_movw[reg]
+                # Resolve only if a MOVT to same register appeared in between.
+                for prev in insns[max(0,i-8):i]:
+                    if prev.mnemonic.lower().startswith("movt") and prev.operands and prev.operands[0].type==ARM_OP_REG and prev.operands[0].reg==reg:
+                        value=((prev.operands[1].imm&0xffff)<<16)|lo
+                        effective=value+op.mem.disp
+                        if BASE-0x100<=effective<=END+0x100:
+                            events.append((ins.address,loaddr,prev.address,effective,ins.mnemonic+" "+ins.op_str))
+                        break
+
+# Also locate literal words which equal a RAM address in the table window.
+literal_hits=[]
+for a in addrs:
+    if a+3 not in mem: continue
+    v=mem[a]|mem[a+1]<<8|mem[a+2]<<16|mem[a+3]<<24
+    if BASE-0x100<=v<=END+0x100:
+        literal_hits.append((a,v))
+
+# Extract the 28 records from the known Flash display table.
+records=[]
+for i in range(28):
+    a=FLASH_TABLE+i*16
+    words=[]
+    for off in (0,4,8,12):
+        if all(x in mem for x in range(a+off,a+off+4)):
+            words.append(sum(mem[a+off+j]<<(8*j) for j in range(4)))
+        else: words.append(None)
+    records.append((i+1,a,words))
+
+lines=[
+"# 2026 RAM pointer table: xref scan","",
+f"HEX data bytes: {len(mem):,}. Disassembled {len(insns):,} Thumb instructions in {len(runs)} contiguous Flash ranges.",
+f"Target RAM array: 0x{BASE:08X}..0x{END-1:08X} (28 x 32-bit entries).","",
+"## Code references reconstructed from MOVW/MOVT and memory operands",""
+]
+if events:
+    for at,w,t,v,kind in sorted(set(events)):
+        lines.append(f"- insn 0x{at:08X}; address materialization MOVW@0x{w:08X}/MOVT@0x{t:08X}; effective target 0x{v:08X}; {kind}")
+else: lines.append("- No matching reference recovered by this conservative scan.")
+lines += ["","## Literal words in Flash pointing into the RAM array",""]
+if literal_hits:
+    for a,v in literal_hits: lines.append(f"- 0x{a:08X}: 0x{v:08X}")
+else: lines.append("- none")
+lines += ["","## Flash display table raw pointer fields","",
+"Each row is 16 bytes; fields shown are four little-endian 32-bit words. This is a raw structure dump, not an assertion that all fields are valid pointers.","",
+"| Index | Record address | +0 | +4 | +8 | +12 |","|---:|---:|---:|---:|---:|---:|"]
+for idx,a,w in records:
+    lines.append(f"| {idx} | 0x{a:08X} | "+" | ".join("—" if v is None else f"0x{v:08X}" for v in w)+" |")
+lines += ["","## Important limits","",
+"- This scan does not infer initial RAM contents from the HEX image.",
+"- A MOVW/MOVT hit identifies a code reference, not necessarily a write. Inspect the instruction and control flow before classifying it.",
+"- If the array is filled by a generic memcpy/startup copy table, the source/destination pair may be indirect and require tracing the copy routine.",
+"- No firmware bytes are modified by this report."]
+OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
+print(f"Wrote {OUT}; {len(events)} code reference events; {len(literal_hits)} literal hits.")
