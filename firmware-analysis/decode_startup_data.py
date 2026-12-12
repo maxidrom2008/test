@@ -44,7 +44,7 @@ def decode(src_addr, out_len):
             out.append(mem[p]); p+=1
             if len(out)>out_len: raise ValueError("literal run exceeds destination")
 
-        run=(ctrl>>4)\n        if run&8: run-=16
+        run=(ctrl>>4)
         if run==0:
             if p not in mem: raise ValueError("missing match/zero run length")
             run=mem[p]; p+=1
