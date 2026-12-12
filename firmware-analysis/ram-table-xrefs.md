@@ -51,3 +51,19 @@ No HEX patch has been made. Changing the formatter to read the Flash table, or o
 - The only direct call found to dispatcher `0x08001D54` is `0x08001F1C`, on a state-equals-3 path. That call passes 3, while the dispatcher's pointer-writing branches are for 0, 1, and 2. Therefore do not assume the writes at `0x08001D7C/0x08001DB2/0x08001DFE` occur on this call; other indirect callers remain untraced.
 
 **Assessment:** the 2026 formatter's RAM base `0x200000F0` is now a high-confidence defect candidate because slots 0 and 1 are demonstrably consumed as ISR callbacks, not ordinary string pointers. It is not yet a complete runtime proof: the remaining question is whether the NAVSCR formatter runs while those callback values are still present, or whether the memory is deliberately repurposed before message formatting. No HEX bytes have been changed.
+
+## Decisive startup .data reconstruction (supersedes the earlier uncertainty)
+
+The reset path provides the missing initialization mechanism that the direct STR scan could not see:
+
+- Descriptor table bounds are formed from the relative values at `0x080001E0/0x080001E4`, resolving to `0x0800EED4..0x0800EEF4`.
+- Descriptor 1 at `0x0800EED4`: source `0x0800EEF8`, destination `0x20000000`, output length `0x430`, decompressor `0x080001E8`.
+- Descriptor 2 at `0x0800EEE4`: destination `0x20000430`, length `0x3C28`, zero-fill routine `0x08000244`.
+- Reconstructed the Thumb decompressor's loop semantics and decoded exactly 0x430 bytes in 112 commands; source cursor ends at `0x0800F047`.
+- Compared all 28 words at `0x200000F0..0x2000015F` in the reconstructed startup RAM image against the 28 Flash string pointers at `0x0805C144 + 16*i + 8`: **0 of 28 match**.
+- The first RAM entries are `0x080011E3`, `0x0800112F`, then zero values; later entries include more code pointers, a RAM address, and other fields. These are not NAVSCR text pointers.
+- This confirms that the earlier lack of direct STR instructions was because startup populates the global data block through a compressed-data decoder, not because the array was necessarily uninitialized.
+
+## Fix prepared
+
+A separate Flash pointer table containing the 28 existing string pointers is placed at `0x0800F100`, beyond the startup compressed source. The formatter's MOVW/MOVT base at `0x08033F06/0x08033F0C` is redirected from `0x200000F0` to `0x0800F100`. The original HEX remains unchanged; the fixed HEX and its byte/checksum validation report are in this folder.
