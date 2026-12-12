@@ -32,9 +32,12 @@ for start,end in runs:
 insns.sort(key=lambda x:x.address)
 
 targets={
+    0x08033EF8:"NAVSCR QUERY formatter",
     0x08034004:"NDTP packet builder",
     0x08043710:"NDTP task/state handler",
     0x08044E24:"task-side transport helper",
+    0x08020F0A:"lower-level helper called by task-side transport helper",
+    0x0802D90C:"CRC helper called by NAVSCR formatter",
     0x0804E800:"modem TX/command dispatcher",
 }
 calls=[]
@@ -58,10 +61,18 @@ for at,dst,txt in calls:
     lines.append(f"- 0x{at:08X} -> 0x{dst:08X} ({targets[dst]}): {txt}")
 if not calls:lines.append("- no direct call sites recovered")
 
-# Show focused windows around each known function and all its direct callers.
+# Show focused windows around each known function, full builder/task spans,
+# the CIPSEND command setup, and all direct callers of known targets.
 windows=set()
 for target in targets:
     windows.add((max(0x08000000,target-0x20),target+0x100,targets[target]+" entry"))
+windows.update({
+    (0x08034004,0x08034220,"NDTP builder full window (includes NAVSCR formatter call)"),
+    (0x08043710,0x08043870,"NDTP task/state handler full window"),
+    (0x08044E24,0x08044F30,"task-side transport helper and downstream calls"),
+    (0x0804E300,0x0804E370,"CIPSEND command setup and modem TX call site"),
+    (0x0804E800,0x0804E940,"modem TX/command dispatcher body"),
+})
 for at,dst,txt in calls:
     windows.add((max(0x08000000,at-0x30),at+0x30,f"call site to {targets[dst]}"))
 
@@ -75,6 +86,13 @@ for lo,hi,label in sorted(windows):
             else:lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
             found+=1
     if not found:lines.append("- no decoded instructions in this range")
+    else:
+        for ins in insns:
+            if lo<=ins.address<hi and ins.id!=0 and ins.group(CS_GRP_CALL):
+                dsts=[op.imm & ~1 for op in ins.operands if op.type==ARM_OP_IMM]
+                for dst in dsts:
+                    label=targets.get(dst,"unclassified direct target")
+                    lines.append(f"  - CALL EDGE: 0x{ins.address:08X} -> 0x{dst:08X} ({label})")
 
 lines += ["","## Nearby string references (raw printable strings)",""]
 # Report printable NUL-terminated strings close to known modem/NDTP strings.
