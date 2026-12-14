@@ -44,6 +44,10 @@ jobs:
         run: |
           python firmware-analysis/trace_dispatch_chain.py
           cat firmware-analysis/dispatch-chain-trace.md
+      - name: Trace callback registration and object fields
+        run: |
+          python firmware-analysis/trace_callback_registration.py
+          cat firmware-analysis/callback-registration-trace.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
@@ -59,6 +63,7 @@ jobs:
             firmware-analysis/transport-path-trace.md
             firmware-analysis/global-20002c51-trace.md
             firmware-analysis/dispatch-chain-trace.md
+            firmware-analysis/callback-registration-trace.md
             firmware-analysis/fixed-hex-validation.md
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
           if-no-files-found: error
