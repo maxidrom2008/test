@@ -149,5 +149,44 @@ for i in range(28):
         vals.append((ptr, bytes(raw).hex(" ")))
     lines.append(f"| {i+1} | 0x{rec:08X} | 0x{vals[0][0]:08X} | {vals[0][1]} | 0x{vals[1][0]:08X} | {vals[1][1]} |")
 
+
+# Trace every encoded access to the 2026 message-code byte and the old
+# 2025 formatter's corresponding context byte. This identifies candidate
+# writers/readers without guessing a structure layout.
+lines += ["", "## Cross-references to message-code candidate fields", "",
+          "- 2026 builder reads the candidate code at [builder_arg0 + 0x5DE] (0x08034032).",
+          "- 2025 formatter reads its code at [formatter_arg0 + 0x1E0] (0x08038B4C).",
+          "- The scan below lists every decoded memory operand using either displacement;",
+          "  register identity is preserved but runtime object identity is not inferred.", ""]
+for label, disp in [("2026 +0x5DE", 0x5DE), ("2025 +0x1E0", 0x1E0)]:
+    lines.append(f"### {label}")
+    hits = []
+    source = insns if label.startswith("2026") else []
+    if label.startswith("2025"):
+        old_hex = IntelHex(str(ROOT / "ASN_GD32F450_rev95_2025-07-14.hex"))
+        old_mem = {a: old_hex[a] for a in old_hex.addresses()}
+        old_addrs = sorted(a for a in old_mem if 0x08000000 <= a < 0x09000000)
+        old_runs = []
+        if old_addrs:
+            st = pr = old_addrs[0]
+            for a in old_addrs[1:]:
+                if a != pr + 1:
+                    if pr - st >= 8: old_runs.append((st, pr + 1))
+                    st = a
+                pr = a
+            if pr - st >= 8: old_runs.append((st, pr + 1))
+        source = []
+        for st, en in old_runs:
+            source.extend(md.disasm(bytes(old_mem[a] for a in range(st, en)), st))
+    for ins in source:
+        if ins.id == 0: continue
+        if any(op.type == ARM_OP_MEM and op.mem.disp == disp for op in ins.operands):
+            hits.append(ins)
+    if not hits:
+        lines.append("- no exact displacement references found")
+    for ins in hits:
+        lines.append(f"- {fmt(ins)}")
+    lines.append("")
+
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
 print(f"Wrote {OUT}; {len(calls)} direct calls to the selected functions.")
