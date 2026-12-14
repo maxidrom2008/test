@@ -191,5 +191,74 @@ for label, disp in [("2026 +0x5DE", 0x5DE), ("2025 +0x1E0", 0x1E0)]:
         lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
     lines.append("")
 
+
+# Resolve references to the global message/event byte 0x20014960.
+# Track MOVW/MOVT-built constants and collect all memory operands using
+# a register known to contain this address. Also scan raw Flash for literals.
+GLOBAL = 0x20014960
+lines += ["", "## Global event/message state 0x20014960 cross-references", "",
+          "- MOVW/MOVT constant tracking is linear and conservative; register aliases",
+          "  and values loaded indirectly from literal pools are reported separately.",
+          "- STR* accesses are candidate writes; LDR* accesses are reads.", ""]
+consts = {}
+global_regs = set()
+global_refs = []
+for ins in insns:
+    if ins.id == 0: continue
+    ops = ins.operands
+    # Invalidate registers written by ordinary data-processing/load instructions.
+    if ins.mnemonic in ("movw", "movt") and len(ops) >= 2 and ops[0].type == 1 and ops[1].type == ARM_OP_IMM:
+        reg = ops[0].reg
+        imm = ops[1].imm & 0xFFFF
+        if ins.mnemonic == "movw":
+            consts[reg] = (consts.get(reg, 0) & 0xFFFF0000) | imm
+        else:
+            consts[reg] = (imm << 16) | (consts.get(reg, 0) & 0xFFFF)
+        if consts[reg] == GLOBAL:
+            global_regs.add(reg)
+        elif reg in global_regs:
+            global_regs.remove(reg)
+    else:
+        # A destination register is operand zero for the common Thumb forms.
+        if ops and ops[0].type == 1:
+            dst = ops[0].reg
+            if ins.mnemonic.startswith(("ldr", "mov", "add", "sub", "adr", "pop", "eor", "orr", "bic")):
+                consts.pop(dst, None)
+                global_regs.discard(dst)
+    for op in ops:
+        if op.type == ARM_OP_MEM and op.mem.base in global_regs:
+            access = "WRITE" if ins.mnemonic.startswith("str") else ("READ" if ins.mnemonic.startswith("ldr") else "ACCESS")
+            global_refs.append((ins.address, access, ins.mnemonic, ins.op_str, op.mem.base))
+        elif op.type == ARM_OP_IMM and (op.imm & 0xFFFFFFFF) == GLOBAL:
+            global_refs.append((ins.address, "ADDRESS", ins.mnemonic, ins.op_str, 0))
+
+raw_flash = bytes(mem.get(a, 0xFF) for a in range(min(addrs), max(addrs)+1))
+literal_hits = []
+needle = GLOBAL.to_bytes(4, "little")
+p = 0
+while True:
+    p = raw_flash.find(needle, p)
+    if p < 0: break
+    literal_hits.append(min(addrs) + p)
+    p += 1
+lines.append("### Direct/decoded instruction references")
+for at, kind, mnemonic, opstr, reg in global_refs:
+    lines.append(f"- 0x{at:08X}: {kind}: {mnemonic} {opstr}" + (f" (base register id {reg})" if reg else ""))
+if not global_refs:
+    lines.append("- No direct references recovered by the instruction scan.")
+lines += ["", "### Raw little-endian address literals"]
+for at in literal_hits:
+    lines.append(f"- 0x{at:08X}: 60 49 01 20")
+if not literal_hits:
+    lines.append("- No literal address occurrences found.")
+lines += ["", "### Disassembly context around decoded references"]
+ctx_starts = sorted(set(max(0x08000000, at-0x50) for at, *_ in global_refs))
+for lo in ctx_starts:
+    hi = lo + 0xB0
+    lines.append(f"#### 0x{lo:08X}..0x{hi:08X}")
+    for ins in insns:
+        if lo <= ins.address < hi:
+            lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
+
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
 print(f"Wrote {OUT}; {len(calls)} direct calls to the selected functions.")
