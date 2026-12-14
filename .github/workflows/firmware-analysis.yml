@@ -56,6 +56,10 @@ jobs:
         run: |
           python firmware-analysis/trace_event_flag_efd1.py
           cat firmware-analysis/event-flag-efd1-trace.md
+      - name: Trace message selector and dispatcher provenance
+        run: |
+          python firmware-analysis/trace_msg_dispatch_provenance.py
+          cat firmware-analysis/msg-dispatch-provenance.md
       - name: Trace all message-code global writers and readers
         run: |
           python firmware-analysis/trace_message_code_global.py
@@ -79,6 +83,7 @@ jobs:
             firmware-analysis/callback-field-writers.md
             firmware-analysis/event-flag-efd1-trace.md
             firmware-analysis/message-code-global-xrefs.md
+            firmware-analysis/msg-dispatch-provenance.md
             firmware-analysis/fixed-hex-validation.md
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
           if-no-files-found: error
