@@ -43,10 +43,12 @@ for x in ins:
 lines += ["","## Focused disassembly windows",""]
 for lo,hi,label in [
  (0x0804A7B0,0x0804A920,"candidate frame-relative byte +0x5C writers"),
+ (0x0803BE80,0x0803BF80,"writer of global event flag 0x2001EFD1 and surrounding routine"),
  (0x0803EB90,0x0803EC20,"preceding event routine setup"),
  (0x0803EF00,0x0803F080,"event flag read and message-code gate"),
  (0x0803F180,0x0803F240,"event routine exit/cleanup"),
  (0x08053220,0x08053248,"selector callback"),
+ (0x0803BE80,0x0803BF80,"global event flag writer and surrounding routine"),
  (0x08053180,0x08053210,"indirect dispatch and object pointer"),
 ]:
  lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
