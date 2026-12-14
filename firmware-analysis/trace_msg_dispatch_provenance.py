@@ -137,6 +137,23 @@ for x in ins:
     if 0x08043970 <= x.address < 0x080439A6:
         lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
 
+
+lines += ["", "## Event-handler entry contexts and NDTP task/builder", ""]
+for lo, hi, label in [
+    (0x08035A60, 0x08035AB0, "direct branch into event handler from 0x08035A8E"),
+    (0x0804F4C0, 0x0804F540, "direct branch into event handler from 0x0804F4FC"),
+    (0x0802C8CC, 0x0802C8F4, "trigger-bit check and event-flag raise"),
+    (0x0803EAE0, 0x0803EB90, "code-7 producer branch"),
+    (0x0803EBF0, 0x0803F080, "main event handler and code-31/range gate"),
+    (0x08043710, 0x080437B8, "NDTP task/state handler and builder call"),
+    (0x08034004, 0x08034058, "NDTP builder entry and +0x5DE read"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+
 lines += ["", "## Descriptor words (little-endian Flash data)", ""]
 for base, label, count in [
     (0x0805C304, "descriptor passed by selector-copy callback", 7),
