@@ -36,7 +36,6 @@ jobs:
         run: |
           python firmware-analysis/trace_transport_path.py
           cat firmware-analysis/transport-path-trace.md
-          cat firmware-analysis/transport-path-trace.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
