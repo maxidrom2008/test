@@ -115,5 +115,39 @@ lines += ["","## Interpretation guardrails","",
           "- This report does not yet prove that the builder output buffer aliases the buffer passed to CIPSEND.",
           "- Record register arguments, buffer ownership, length propagation, queue operations, and indirect calls before concluding the handoff.",
           "- No firmware bytes are modified."]
+
+# Second pass: dump the complete formatter/builder instructions and both
+# string-pointer fields in every 16-byte NAVSCR record. This is diagnostic only.
+lines += ["", "## Complete NAVSCR formatter and NDTP builder disassembly", ""]
+for lo, hi, label in [
+    (0x08033EF8, 0x08033F90, "NAVSCR formatter"),
+    (0x08034004, 0x08034220, "NDTP packet builder"),
+    (0x08043710, 0x08043870, "NDTP task handler"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for ins in insns:
+        if lo <= ins.address < hi:
+            lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
+
+# Decode both string pointer fields (+8 and +12) from the known 2026 table.
+FLASH_TABLE = 0x0805C144
+lines += ["", "## Both string fields in the 28 NAVSCR records", "",
+          "| Code | Record | +8 pointer | +8 text bytes | +12 pointer | +12 text bytes |",
+          "|---:|---:|---:|---|---:|---|"]
+for i in range(28):
+    rec = FLASH_TABLE + i * 16
+    vals = []
+    for off in (8, 12):
+        ptr = sum(mem.get(rec + off + j, 0) << (8*j) for j in range(4))
+        raw = []
+        for j in range(64):
+            b = mem.get(ptr+j)
+            if b is None or b == 0:
+                break
+            raw.append(b)
+        # Keep raw bytes visible; no lossy charset assumption.
+        vals.append((ptr, bytes(raw).hex(" ")))
+    lines.append(f"| {i+1} | 0x{rec:08X} | 0x{vals[0][0]:08X} | {vals[0][1]} | 0x{vals[1][0]:08X} | {vals[1][1]} |")
+
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
 print(f"Wrote {OUT}; {len(calls)} direct calls to the selected functions.")
