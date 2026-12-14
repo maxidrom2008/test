@@ -123,6 +123,8 @@ for lo, hi, label in [
     (0x08033EF8, 0x08033F90, "NAVSCR formatter"),
     (0x08034004, 0x08034220, "NDTP packet builder"),
     (0x08043710, 0x08043870, "NDTP task handler"),
+    (0x0803ED00, 0x0803F220, "message-code field writer full routine and continuation"),
+    (0x0803ED00, 0x0803F220, "message-code field writer full routine and continuation"),
     (0x0803EFE0, 0x0803F0B0, "message-code field writer"),
 ]:
     lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
