@@ -92,9 +92,15 @@
 
 - [x] Добавлен `firmware-analysis/trace_msg_dispatch_provenance.py` (commit `811c30afb70a917bcde0e05ae2636f2bf401c94a`). Скрипт строит список прямых call/jump ссылок на ключевые функции, печатает точные окна конструктора/диспетчера/selector callback, декодирует три descriptor record и проверяет сырые указатели.
 - [x] Workflow обновлён, чтобы запускать новый trace и включать `msg-dispatch-provenance.md` в artifact (commit `39958db19c4cde28c8049eeaa6b285a08d274800`).
-- [x] Run №113 / ID `49375037371` появился после commit скрипта; на момент записи ещё выполняется. Важно: этот run стартовал на SHA `811c30a`, до commit workflow `39958db`; он может не содержать новый workflow-step. Проверить отдельно запуск, вызванный изменением workflow.
+- [x] Run №113 / ID `49375037371` завершился `success` на SHA `811c30a`, до commit workflow `39958db`; поэтому он не содержит нового workflow-step. Новый шаг был проверен в run №114.
 - [ ] Получить `msg-dispatch-provenance.md` из run, где workflow уже содержит новый шаг; сверить найденные callsites и descriptor fields.
 - [ ] После анализа нового отчёта обновить этот журнал фактическим результатом, статусом run и новым следующим шагом.
+
+### Расширение отчёта после run №114 (2026-12-14)
+
+- [x] `trace_msg_dispatch_provenance.py` расширен контекстами двух прямых входов в `0x0803EBF0`, trigger-bit gate, code-7 producer, event gate, NDTP task handler и builder (commit `f4451cd8cc02f1450297a2cd61a092b8e09ef935`).
+- [x] GitHub Actions run №115 / ID `49375392444` создан по push этого изменения; на момент записи `queued`. Проверить завершение и прочитать новые контексты.
+- [ ] По новым окнам установить, какой из прямых входов `0x08035A8E` / `0x0804F4FC` вызывает `0x0803EBF0`, какие аргументы/глобальные состояния у caller-а, и как это соотносится с `0x08043710` и builder.
 
 ### Текущая рабочая задача — продолжить отсюда
 
