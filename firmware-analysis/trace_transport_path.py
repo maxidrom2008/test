@@ -261,4 +261,5 @@ for lo in ctx_starts:
             lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
 
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
-print(f"Wrote {OUT}; {len(calls)} direct calls to the selected functions.")
+print(f"Wrote {OUT}; {len(calls)} direct calls; global state refs={len(global_refs)}; raw literals={len(literal_hits)}.")
+print("Global state refs:", "; ".join(f"0x{at:08X}:{kind}:{mnemonic} {opstr}" for at,kind,mnemonic,opstr,reg in global_refs))
