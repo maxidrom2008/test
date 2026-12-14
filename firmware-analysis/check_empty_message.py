@@ -23,9 +23,21 @@ try:
                          UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
                          UC_HOOK_CODE)
     HAVE_UNICORN = True
-except Exception as exc:  # pragma: no cover
-    HAVE_UNICORN = False
-    UNICORN_ERROR = str(exc)
+except Exception:
+    # The CI workflow only installs intelhex+capstone; install unicorn on demand.
+    import subprocess, sys
+    subprocess.run([sys.executable, "-m", "pip", "install", "unicorn"],
+                   capture_output=True, text=True)
+    try:
+        from unicorn import (Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS,
+                             UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
+                             UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R12,
+                             UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
+                             UC_HOOK_CODE)
+        HAVE_UNICORN = True
+    except Exception as exc:  # pragma: no cover
+        HAVE_UNICORN = False
+        UNICORN_ERROR = str(exc)
 
 ROOT = Path("firmware-analysis")
 ORIG_HEX = ROOT / "ASN_GD32F450_rev95_2026-11-09.hex"
