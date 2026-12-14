@@ -56,6 +56,10 @@ jobs:
         run: |
           python firmware-analysis/trace_event_flag_efd1.py
           cat firmware-analysis/event-flag-efd1-trace.md
+      - name: Trace all message-code global writers and readers
+        run: |
+          python firmware-analysis/trace_message_code_global.py
+          cat firmware-analysis/message-code-global-xrefs.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
@@ -74,6 +78,7 @@ jobs:
             firmware-analysis/callback-registration-trace.md
             firmware-analysis/callback-field-writers.md
             firmware-analysis/event-flag-efd1-trace.md
+            firmware-analysis/message-code-global-xrefs.md
             firmware-analysis/fixed-hex-validation.md
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
           if-no-files-found: error
