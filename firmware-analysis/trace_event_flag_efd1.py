@@ -43,7 +43,7 @@ for x in ins:
 lines += ["","## Focused disassembly windows",""]
 for lo,hi,label in [
  (0x0804A7B0,0x0804A920,"candidate frame-relative byte +0x5C writers"),
- (0x0802C880,0x0802C930,"caller that sets the event flag"),
+ (0x0802C880,0x0802C950,"caller that sets the event flag and downstream calls"),
  (0x0803BD80,0x0803BE80,"prologue and callers context of event flag setter"),
  (0x0803BE80,0x0803BF80,"writer of global event flag 0x2001EFD1 and surrounding routine"),
  (0x0803EB90,0x0803EC20,"preceding event routine setup"),
@@ -57,7 +57,24 @@ for lo,hi,label in [
  for x in ins:
   if lo<=x.address<hi: lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
  lines.append("")
-lines += ["## Direct control-flow references to event flag setter",""]
+lines += ["## Direct accesses to trigger bit at 0x20013C8D",""]
+regs={}; prev=None
+for x in ins:
+ if x.id==0: regs.clear();prev=None;continue
+ if prev is not None and x.address!=prev: regs.clear()
+ prev=x.address+x.size
+ ops=x.operands; m=x.mnemonic.lower()
+ if len(ops)>=2 and ops[0].type==ARM_OP_REG:
+  rd=ops[0].reg
+  if m=="movw" and ops[1].type==ARM_OP_IMM: regs[rd]=ops[1].imm&0xffff
+  elif m=="movt" and ops[1].type==ARM_OP_IMM and rd in regs: regs[rd]=((ops[1].imm&0xffff)<<16)|(regs[rd]&0xffff)
+  elif m=="mov" and ops[1].type==ARM_OP_REG and ops[1].reg in regs: regs[rd]=regs[ops[1].reg]
+  elif m.startswith("add") and ops[1].type==ARM_OP_REG and ops[1].reg in regs and len(ops)>=3 and ops[2].type==ARM_OP_IMM: regs[rd]=(regs[ops[1].reg]+ops[2].imm)&0xffffffff
+  else: regs.pop(rd,None)
+ for op in ops:
+  if op.type==ARM_OP_MEM and op.mem.base in regs and ((regs[op.mem.base]+op.mem.disp)&0xffffffff)==0x20013C8D:
+   lines.append(f"- 0x{x.address:08X}: {'WRITE' if m.startswith('str') else 'READ' if m.startswith('ldr') else 'ACCESS'} {x.mnemonic} {x.op_str}")
+lines += ["", "## Direct control-flow references to event flag setter",""]
 refs=[]
 for x in ins:
  if x.id==0: continue
