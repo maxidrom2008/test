@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Focused static trace for message selector dispatch and callback ownership.
+
+This script distinguishes the global object at 0x200148B4 from unrelated
+Flash descriptor records containing the callback pointer 0x08053225.
+It does not emulate runtime branches or modify firmware.
+"""
+from pathlib import Path
+from intelhex import IntelHex
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP
+from capstone.arm import ARM_OP_IMM
+
+ROOT = Path("firmware-analysis")
+HEX = ROOT / "ASN_GD32F450_rev95_2026-11-09.hex"
+OUT = ROOT / "msg-dispatch-provenance.md"
+
+ih = IntelHex(str(HEX))
+mem = {a: ih[a] for a in ih.addresses()}
+md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS)
+md.detail = True
+md.skipdata = True
+
+addrs = sorted(a for a in mem if 0x08000000 <= a < 0x09000000)
+runs = []
+if addrs:
+    start = prev = addrs[0]
+    for addr in addrs[1:]:
+        if addr != prev + 1:
+            if prev - start >= 8:
+                runs.append((start, prev + 1))
+            start = addr
+        prev = addr
+    if prev - start >= 8:
+        runs.append((start, prev + 1))
+
+ins = []
+for start, end in runs:
+    ins.extend(md.disasm(bytes(mem[a] for a in range(start, end)), start))
+ins.sort(key=lambda x: x.address)
+
+def word(addr):
+    if all(a in mem for a in range(addr, addr + 4)):
+        return sum(mem[addr + i] << (8 * i) for i in range(4))
+    return None
+
+lines = [
+    "# Message selector and dispatcher provenance",
+    "",
+    f"- Firmware: {HEX.name}",
+    f"- Decoded Thumb instructions: {len(ins):,}; contiguous Flash ranges: {len(runs)}.",
+    "- Scope: static disassembly, direct call/jump references, selected structure words.",
+    "- This report does not prove runtime branch execution and does not modify HEX.",
+    "",
+    "## Direct references to key functions",
+    "",
+]
+targets = {
+    0x0802C8CC: "trigger-bit check and event-flag raise",
+    0x0803BF06: "set event flag 0x2001EFD1",
+    0x0803EBF0: "main event/state handler",
+    0x08032FD0: "descriptor dispatcher",
+    0x08051FD6: "constructor for global object 0x200148B4",
+    0x0804FD5C: "callback stored in global object +0x5C",
+    0x08053224: "selector-copy callback",
+    0x0804A14C: "sets selector 8 and dispatches descriptor 0x0805C7B8",
+    0x08043970: "decrement selector and refresh table pointers",
+}
+refs = {t: [] for t in targets}
+for x in ins:
+    if x.id == 0 or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)):
+        continue
+    for op in x.operands:
+        if op.type == ARM_OP_IMM:
+            dst = op.imm & ~1
+            if dst in refs:
+                refs[dst].append((x.address, x.mnemonic, x.op_str))
+for target, label in targets.items():
+    hits = refs[target]
+    lines.append(f"### 0x{target:08X} — {label}")
+    if hits:
+        for src, mnemonic, operands in hits:
+            lines.append(f"- 0x{src:08X}: {mnemonic} {operands}")
+    else:
+        lines.append("- No direct immediate call/jump reference found; indirect/table dispatch remains possible.")
+    lines.append("")
+
+lines += [
+    "## Provenance of the global object callback",
+    "",
+    "At 0x08051FD6 the constructor loads the existing object pointer from 0x200148B4, allocates a new 0x64-byte object through 0x080203DC, stores the new pointer back to 0x200148B4, then writes three incoming callback/handler values starting at object+0x58.",
+    "At 0x08052018, STM [object+0x58], {r0,r6,r8} stores the callback argument from R1 in object+0x5C (R1 is copied to R6 at 0x08051FE6).",
+    "The only direct constructor caller found in the decoded image is 0x0804A17E. Immediately before BL 0x08051FD6 it sets R1=0x0804FD5D and R2=0.",
+    "The dispatcher at 0x0805315C loads R4 from 0x200148B4; 0x080531DA loads [R4+0x5C] and 0x080531DE executes BLX. Thus this instance calls 0x0804FD5C, not 0x08053224.",
+    "",
+    "### Focused disassembly: constructor caller 0x0804A164..0x0804A1A0",
+]
+for x in ins:
+    if 0x0804A164 <= x.address < 0x0804A1A0:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+lines += ["", "### Focused disassembly: constructor 0x08051FD6..0x08052040"]
+for x in ins:
+    if 0x08051FD6 <= x.address < 0x08052040:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+lines += ["", "### Focused disassembly: dispatcher 0x0805315C..0x080531F4"]
+for x in ins:
+    if 0x0805315C <= x.address < 0x080531F4:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+lines += ["", "### Focused disassembly: actual callback 0x0804FD5C..0x0804FD92"]
+for x in ins:
+    if 0x0804FD5C <= x.address < 0x0804FD92:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+lines += [
+    "",
+    "## Selector update path through 0x08032FD0",
+    "",
+    "The call site at 0x0804A14C sets 0x20002C51 to 8, passes descriptor address 0x0805C7B8 in R0, and tail-branches to 0x08032FD0. The descriptor's +0x14 word is 0x08043971 (Thumb entry 0x08043970); +0x18 points to 0x0805C874.",
+    "The function at 0x08043970 reads 0x20002C51, decrements it (with zero fallback to 7), writes it back, indexes the 16-byte records at 0x0805C144, reads fields +8/+12, and stores the resulting pointers at 0x20002C88/+0x8.",
+    "The writer at 0x0803EB5A sets 0x20014960 to 7 in a branch reached after BL 0x0804A14C when byte [0x20014EB8+0x5BA] is zero.",
+    "",
+    "### Focused disassembly: selector setup 0x0804A128..0x0804A164",
+]
+for x in ins:
+    if 0x0804A128 <= x.address < 0x0804A164:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+lines += ["", "### Focused disassembly: descriptor dispatcher 0x08032FD0..0x0803302A"]
+for x in ins:
+    if 0x08032FD0 <= x.address < 0x0803302A:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+lines += ["", "### Focused disassembly: selector decrementer 0x08043970..0x080439A6"]
+for x in ins:
+    if 0x08043970 <= x.address < 0x080439A6:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
+lines += ["", "## Descriptor words (little-endian Flash data)", ""]
+for base, label, count in [
+    (0x0805C304, "descriptor passed by selector-copy callback", 7),
+    (0x0805C7B8, "descriptor passed by 0x0804A14C", 7),
+    (0x0805C624, "first record in family containing raw 0x08053225 pointers", 7),
+]:
+    lines.append(f"### {label}: 0x{base:08X}")
+    for i in range(count):
+        v = word(base + i * 4)
+        if v is not None:
+            lines.append(f"- +0x{i*4:02X}: 0x{v:08X}")
+    lines.append("")
+
+lines += ["## Raw pointer occurrence check", ""]
+for value in (0x08053225, 0x0805C624, 0x0805C7B8, 0x0804FD5D):
+    needle = value.to_bytes(4, "little")
+    hits = []
+    for addr in addrs:
+        if all(a in mem for a in range(addr, addr + 4)):
+            if bytes(mem[addr + i] for i in range(4)) == needle:
+                hits.append(addr)
+    lines.append(f"- 0x{value:08X}: " + (", ".join(f"0x{x:08X}" for x in hits) if hits else "no aligned/raw occurrence"))
+
+lines += [
+    "",
+    "## Interpretation limits and next proof required",
+    "",
+    "- The global object callback linkage is established for the object stored at 0x200148B4.",
+    "- The 0x08053224 pointer family is not linked by this evidence to that object's +0x5C callback. Its table ownership and runtime reachability remain unresolved.",
+    "- The selector update path and the code-7 write are statically consistent, but object identity with the NDTP builder's R5 object and runtime ordering are not established.",
+    "- Next: trace the caller/entry path that invokes the 0x0803EAE0..0x0803EB7E routine and the scheduling path that invokes 0x0803EBF0; then prove which event handler runs immediately before the builder reads object+0x5DE.",
+]
+OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
