@@ -185,7 +185,7 @@ for label, disp in [("2026 +0x5DE", 0x5DE), ("2025 +0x1E0", 0x1E0)]:
     if not hits:
         lines.append("- no exact displacement references found")
     for ins in hits:
-        lines.append(f"- {fmt(ins)}")
+        lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
     lines.append("")
 
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
