@@ -49,6 +49,7 @@ for lo,hi,label in [
  (0x08049EC0,0x08049F50,"candidate object byte writer at +0x5C"),
  (0x08057700,0x080577B0,"candidate object pointer-pair writer at +0x5C"),
  (0x080530C0,0x08053180,"dispatcher prologue and R4 object setup"),
+ (0x0804FD40,0x0804FE20,"second reader of global object pointer 0x200148B4"),
  (0x08032490,0x08032520,"state handler called after flag is raised"),
  (0x0803BD80,0x0803BE80,"prologue and callers context of event flag setter"),
  (0x0803BE80,0x0803BF80,"writer of global event flag 0x2001EFD1 and surrounding routine"),
@@ -78,7 +79,7 @@ for x in ins:
   elif m.startswith("add") and ops[1].type==ARM_OP_REG and ops[1].reg in regs and len(ops)>=3 and ops[2].type==ARM_OP_IMM: regs[rd]=(regs[ops[1].reg]+ops[2].imm)&0xffffffff
   else: regs.pop(rd,None)
  for op in ops:
-  if op.type==ARM_OP_MEM and op.mem.base in regs and ((regs[op.mem.base]+op.mem.disp)&0xffffffff)==0x20013C8D:
+  if op.type==ARM_OP_MEM and op.mem.base in regs and ((regs[op.mem.base]+op.mem.disp)&0xffffffff) in (0x20013C8D,0x200148B4):
    lines.append(f"- 0x{x.address:08X}: {'WRITE' if m.startswith('str') else 'READ' if m.startswith('ldr') else 'ACCESS'} {x.mnemonic} {x.op_str}")
 lines += ["", "## Direct control-flow references to event flag setter",""]
 refs=[]
