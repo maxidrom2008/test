@@ -117,3 +117,20 @@ lines += ["","## Interpretation guardrails","",
           "- No firmware bytes are modified."]
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
 print(f"Wrote {OUT}; {len(calls)} direct calls to the selected functions.")
+
+# --- appended: empty-message diagnosis (runs check_empty_message.py and
+# --- appends its report so the existing workflow artifact carries it)
+import subprocess as _sp
+import sys as _sys
+_r = _sp.run([_sys.executable, str(ROOT / "check_empty_message.py")],
+             capture_output=True, text=True)
+print(_r.stdout)
+if _r.stderr:
+    print(_r.stderr, file=_sys.stderr)
+try:
+    _diag = (ROOT / "empty-message-report.md").read_text(encoding="utf-8")
+    with open(OUT, "a", encoding="utf-8") as _f:
+        _f.write("\n\n---\n\n" + _diag)
+    print("Appended empty-message diagnosis to", OUT)
+except FileNotFoundError:
+    print("WARNING: empty-message-report.md was not produced")
