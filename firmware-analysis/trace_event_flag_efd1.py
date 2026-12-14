@@ -43,6 +43,7 @@ for x in ins:
 lines += ["","## Focused disassembly windows",""]
 for lo,hi,label in [
  (0x0804A7B0,0x0804A920,"candidate frame-relative byte +0x5C writers"),
+ (0x0803BD80,0x0803BE80,"prologue and callers context of event flag setter"),
  (0x0803BE80,0x0803BF80,"writer of global event flag 0x2001EFD1 and surrounding routine"),
  (0x0803EB90,0x0803EC20,"preceding event routine setup"),
  (0x0803EF00,0x0803F080,"event flag read and message-code gate"),
@@ -55,7 +56,16 @@ for lo,hi,label in [
  for x in ins:
   if lo<=x.address<hi: lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
  lines.append("")
-lines += ["## Raw Flash occurrences of 0x2001EFD1",""]
+lines += ["## Direct control-flow references to event flag setter",""]
+refs=[]
+for x in ins:
+ if x.id==0: continue
+ if x.mnemonic.lower().startswith(("bl","b")):
+  for op in x.operands:
+   if op.type==ARM_OP_IMM and (op.imm&~1)==0x0803BF06:
+    refs.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += refs if refs else ["- no direct immediate branch/call reference found"]
+lines += ["", "## Raw Flash occurrences of 0x2001EFD1",""]
 needle=(0x2001EFD1).to_bytes(4,"little"); raw=bytes(mem.get(a,0xff) for a in range(min(addrs),max(addrs)+1));p=0
 while True:
  p=raw.find(needle,p)
