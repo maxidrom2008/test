@@ -44,6 +44,7 @@ lines += ["","## Focused disassembly windows",""]
 for lo,hi,label in [
  (0x0804A7B0,0x0804A920,"candidate frame-relative byte +0x5C writers"),
  (0x0802C880,0x0802C950,"caller that sets the event flag and downstream calls"),
+ (0x08058E40,0x08058F30,"sole writer of trigger bit 0x20013C8D"),
  (0x0803BD80,0x0803BE80,"prologue and callers context of event flag setter"),
  (0x0803BE80,0x0803BF80,"writer of global event flag 0x2001EFD1 and surrounding routine"),
  (0x0803EB90,0x0803EC20,"preceding event routine setup"),
