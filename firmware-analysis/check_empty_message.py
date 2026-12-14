@@ -1,43 +1,15 @@
 #!/usr/bin/env python3
 """Diagnose why NAVSCR messages arrive at the server EMPTY after the FIXED patch.
 
-Checks performed (all static + emulation, no device needed):
-1. Disassemble the original 2026 NAVSCR formatter around the patch site.
-2. Disassemble the FIXED patch site, helper, and formatter continuation.
-3. Find every direct BL/BLX call site of the formatter and dump the register
-   setup (R0-R3, IP) before each call, to learn what R1/R2 actually contain.
-4. Dump the NDTP packet builder window that calls the formatter.
-5. Emulate the helper with Unicorn for a matrix of R1/R2 values and report
-   which string pointer each combination produces (real NAVSCR string vs the
-   20-space fallback at 0x0805F134).
+v2: aligned disassembly via contiguous-range sweep (repo convention),
+unicorn 2.x register imports, helper-only emulation matrix, and a full
+formatter emulation that runs the patched formatter end-to-end (including
+the firmware's own sprintf) for every message code and dumps the buffer.
 """
 from pathlib import Path
 from intelhex import IntelHex
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL
 from capstone.arm import ARM_OP_IMM
-
-try:
-    from unicorn import (Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS,
-                         UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
-                         UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R12,
-                         UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
-                         UC_HOOK_CODE)
-    HAVE_UNICORN = True
-except Exception:
-    # The CI workflow only installs intelhex+capstone; install unicorn on demand.
-    import subprocess, sys
-    subprocess.run([sys.executable, "-m", "pip", "install", "unicorn"],
-                   capture_output=True, text=True)
-    try:
-        from unicorn import (Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS,
-                             UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
-                             UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R12,
-                             UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC,
-                             UC_HOOK_CODE)
-        HAVE_UNICORN = True
-    except Exception as exc:  # pragma: no cover
-        HAVE_UNICORN = False
-        UNICORN_ERROR = str(exc)
 
 ROOT = Path("firmware-analysis")
 ORIG_HEX = ROOT / "ASN_GD32F450_rev95_2026-11-09.hex"
@@ -49,6 +21,7 @@ PATCH_SITE = 0x08033F04
 CONTINUATION = 0x08033F16
 HELPER = 0x0800F200
 TABLE = 0x0800F100
+RET_STOP = 0x0800F180  # free flash area used as emulation return target
 BUILDER = 0x08034004
 FALLBACK_STR = 0x0805F134
 
@@ -78,16 +51,17 @@ def flash_runs(mem, min_len=8):
     return runs
 
 
-def disassemble_range(mem, lo, hi):
-    out = []
-    for a in range(lo, hi, 2):
-        b0 = mem.get(a)
-        b1 = mem.get(a + 1)
-        if b0 is None or b1 is None:
-            continue
-        for ins in md.disasm(bytes([b0, b1]), a):
-            out.append(ins)
-    return out
+def sweep(mem):
+    """Aligned linear sweep over contiguous flash ranges (repo convention)."""
+    insns = []
+    for start, end in flash_runs(mem):
+        insns.extend(md.disasm(bytes(mem[a] for a in range(start, end)), start))
+    insns.sort(key=lambda x: x.address)
+    return insns
+
+
+def window(insns, lo, hi):
+    return [i for i in insns if lo <= i.address < hi]
 
 
 def fmt(ins):
@@ -104,162 +78,201 @@ def read_cstr(mem, addr, limit=32):
     return bytes(out)
 
 
+def c1251(raw):
+    try:
+        return raw.decode("cp1251")
+    except Exception:
+        return repr(raw)
+
+
 orig = load(ORIG_HEX)
 fixed = load(FIXED_HEX)
+orig_insns = sweep(orig)
+fixed_insns = sweep(fixed)
 
-lines = ["# Empty-message diagnosis", ""]
+lines = ["# Empty-message diagnosis (v2)", ""]
 lines.append(f"- Original: `{ORIG_HEX.name}`")
 lines.append(f"- Fixed: `{FIXED_HEX.name}`")
-lines.append("- Symptom reported on device: message reaches the server but its body is empty.")
+lines.append("- Symptom on device: message reaches the server but its body is empty.")
 lines.append("")
 
-# --- 1. Original formatter -------------------------------------------------
-lines.append("## 1. Original 2026 formatter (0x08033EF8..0x08033F34)")
+# --- 1. Original formatter ---------------------------------------------------
+lines.append("## 1. Original 2026 formatter (aligned)")
 lines.append("")
-for ins in disassemble_range(orig, FORMATTER, 0x08033F34):
+for ins in window(orig_insns, FORMATTER, 0x08033F34):
     lines.append(f"- {fmt(ins)}")
 lines.append("")
 
-# --- 2. FIXED patch site / helper / continuation ----------------------------
-lines.append("## 2. FIXED: patch site, helper, continuation")
+# --- 2. FIXED helper with decoded immediates ----------------------------------
+lines.append("## 2. FIXED helper (aligned) — key encodings")
 lines.append("")
-lines.append("### Patch site 0x08033F04")
-for ins in disassemble_range(fixed, PATCH_SITE, PATCH_SITE + 4):
+helper_insns = window(fixed_insns, HELPER, HELPER + 40)
+for ins in helper_insns:
     lines.append(f"- {fmt(ins)}")
 lines.append("")
-lines.append(f"### Helper 0x{HELPER:08X}")
-for ins in disassemble_range(fixed, HELPER, HELPER + 40):
-    lines.append(f"- {fmt(ins)}")
-lines.append("")
-lines.append("### Continuation 0x08033F16 (expects the lookup result)")
-for ins in disassemble_range(fixed, CONTINUATION, 0x08033F34):
-    lines.append(f"- {fmt(ins)}")
+lines.append("Decoded 32-bit encodings of interest:")
+for ins in helper_insns:
+    if ins.mnemonic.lower() in ("movw", "movt", "ldr", "ldr.w", "add", "b", "b.w", "subs", "lsls", "cmp", "blo", "bhi"):
+        lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
 lines.append("")
 fb = read_cstr(orig, FALLBACK_STR)
 lines.append(f"Fallback string 0x{FALLBACK_STR:08X}: {fb!r} (len {len(fb)})")
 lines.append("")
 
-# --- 3. Call sites of the formatter -----------------------------------------
-insns = []
-for start, end in flash_runs(orig):
-    insns.extend(md.disasm(bytes(orig[a] for a in range(start, end)), start))
-insns.sort(key=lambda x: x.address)
-by_addr = {i.address: i for i in insns}
-
+# --- 3. Call sites -------------------------------------------------------------
 call_sites = []
-for ins in insns:
+for ins in orig_insns:
     if ins.id == 0 or not ins.group(CS_GRP_CALL):
         continue
     for op in ins.operands:
         if op.type == ARM_OP_IMM and (op.imm & ~1) == FORMATTER:
             call_sites.append(ins.address)
 
-lines.append(f"## 3. Direct call sites of the formatter 0x{FORMATTER:08X}")
+lines.append(f"## 3. Direct call sites of formatter 0x{FORMATTER:08X}: {len(call_sites)}")
 lines.append("")
-if not call_sites:
-    lines.append("- none found")
 for at in call_sites:
-    lines.append(f"### Call site 0x{at:08X} — preceding context")
-    idx = next((k for k, i in enumerate(insns) if i.address >= at), None)
+    idx = next((k for k, i in enumerate(orig_insns) if i.address >= at), None)
     if idx is None:
         continue
-    lo = max(0, idx - 24)
-    for ins in insns[lo:idx + 1]:
+    lines.append(f"### Call site 0x{at:08X}")
+    for ins in orig_insns[max(0, idx - 24):idx + 1]:
         if ins.id == 0:
             continue
         mark = "  <== CALL" if ins.address == at else ""
         lines.append(f"- {fmt(ins)}{mark}")
     lines.append("")
 
-# --- 4. Builder window -------------------------------------------------------
-lines.append(f"## 4. NDTP builder window 0x{BUILDER:08X}..0x08034260")
+# --- 4. Emulation --------------------------------------------------------------
+lines.append("## 4. Emulation (Unicorn)")
 lines.append("")
-for ins in disassemble_range(orig, BUILDER, 0x08034260):
-    if ins.id == 0:
-        continue
-    lines.append(f"- {fmt(ins)}")
-lines.append("")
+UC_IMPORT_ERROR = None
+try:
+    try:
+        import unicorn  # noqa: F401
+    except ImportError:
+        import subprocess, sys
+        subprocess.run([sys.executable, "-m", "pip", "install", "unicorn"],
+                       capture_output=True, text=True)
+    from unicorn import (Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_MODE_MCLASS,
+                         UC_HOOK_CODE)
+    try:
+        from unicorn.arm_const import (UC_ARM_REG_R0, UC_ARM_REG_R1,
+                                       UC_ARM_REG_R2, UC_ARM_REG_R3,
+                                       UC_ARM_REG_R4, UC_ARM_REG_R12,
+                                       UC_ARM_REG_SP, UC_ARM_REG_LR,
+                                       UC_ARM_REG_PC)
+    except ImportError:
+        from unicorn import (UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2,
+                             UC_ARM_REG_R3, UC_ARM_REG_R4, UC_ARM_REG_R12,
+                             UC_ARM_REG_SP, UC_ARM_REG_LR, UC_ARM_REG_PC)
+except Exception as exc:
+    UC_IMPORT_ERROR = str(exc)
 
-# --- 5. Unicorn emulation of the helper -------------------------------------
-lines.append("## 5. Helper emulation (Unicorn)")
-lines.append("")
-if not HAVE_UNICORN:
-    lines.append(f"- unicorn unavailable: {UNICORN_ERROR}")
+if UC_IMPORT_ERROR:
+    lines.append(f"- unicorn unavailable: {UC_IMPORT_ERROR}")
 else:
     FLASH_BASE, FLASH_SIZE = 0x08000000, 0x00080000
     RAM_BASE, RAM_SIZE = 0x20000000, 0x00020000
-    RECORD = RAM_BASE + 0x100  # fake record in RAM
+    RECORD = RAM_BASE + 0x100
+    SP_TOP = RAM_BASE + 0x18000
 
-    def emulate(r0, r1, r2, ip=0x1234, mem_src=None, start=HELPER | 1,
-                stop=CONTINUATION, max_count=2000):
+    def new_uc(mem_src):
         uc = Uc(UC_ARCH_ARM, UC_MODE_THUMB | UC_MODE_MCLASS)
         uc.mem_map(FLASH_BASE, FLASH_SIZE)
         uc.mem_map(RAM_BASE, RAM_SIZE)
-        src = mem_src if mem_src is not None else fixed
-        for a, b in src.items():
+        for a, b in mem_src.items():
             if FLASH_BASE <= a < FLASH_BASE + FLASH_SIZE:
                 uc.mem_write(a, bytes([b]))
-        # fake record: first halfword = 0x002A, rest zeros
-        uc.mem_write(RECORD, (0x002A).to_bytes(2, "little"))
-        uc.reg_write(UC_ARM_REG_R0, r0)
-        uc.reg_write(UC_ARM_REG_R1, r1)
-        uc.reg_write(UC_ARM_REG_R2, r2)
-        uc.reg_write(UC_ARM_REG_R3, r2)
-        uc.reg_write(UC_ARM_REG_R4, r0)
-        uc.reg_write(UC_ARM_REG_R12, ip)
-        uc.reg_write(UC_ARM_REG_SP, RAM_BASE + 0x8000)
-        uc.reg_write(UC_ARM_REG_LR, stop | 1)
+        # synthetic record: first halfword = 0 (fill offset), rest zeros
+        uc.mem_write(RECORD, (0).to_bytes(2, "little"))
+        return uc
 
-        def hook(uc, address, size, ud):
-            if address == stop:
-                uc.emu_stop()
-
-        uc.hook_add(UC_HOOK_CODE, hook)
-        try:
-            uc.emu_start(start, stop, count=max_count)
-        except Exception as exc:
-            return {"error": str(exc)}
-        regs = {
+    def regs_of(uc):
+        return {
             "R0": uc.reg_read(UC_ARM_REG_R0),
             "R1": uc.reg_read(UC_ARM_REG_R1),
             "R2": uc.reg_read(UC_ARM_REG_R2),
             "R3": uc.reg_read(UC_ARM_REG_R3),
             "R4": uc.reg_read(UC_ARM_REG_R4),
             "IP": uc.reg_read(UC_ARM_REG_R12),
+            "LR": uc.reg_read(UC_ARM_REG_LR),
             "PC": uc.reg_read(UC_ARM_REG_PC),
         }
-        return regs
 
-    def describe_ptr(val):
+    def str_at(regs, val):
         if not (FLASH_BASE <= val < FLASH_BASE + FLASH_SIZE):
             return None
-        s = read_cstr({a: b for a, b in fixed.items()}, val, 24)
-        tag = ""
-        if val == FALLBACK_STR:
-            tag = "  <== FALLBACK (20 spaces)"
-        return f"0x{val:08X} -> {s!r}{tag}"
+        return c1251(read_cstr(fixed, val, 24))
 
-    lines.append("| R1 | R2 | Result PC | R0 | R1 | R2 | R3 | R4 | String at R0 |")
-    lines.append("|---:|---:|---|---|---|---|---|---|---|")
-    for r1 in (0, 1):
-        for r2 in (0, 1, 2, 28, 29, 255):
-            regs = emulate(RECORD, r1, r2)
-            if "error" in regs:
-                lines.append(f"| {r1} | {r2} | ERROR: {regs['error']} | | | | | | |")
-                continue
-            s0 = describe_ptr(regs["R0"]) or "-"
-            lines.append(
-                f"| {r1} | {r2} | 0x{regs['PC']:08X} | 0x{regs['R0']:08X} "
-                f"| 0x{regs['R1']:08X} | 0x{regs['R2']:08X} | 0x{regs['R3']:08X} "
-                f"| 0x{regs['R4']:08X} | {s0} |"
-            )
+    # 4a. helper-only matrix
+    lines.append("### 4a. Helper-only emulation (stop at continuation 0x08033F16)")
+    lines.append("")
+    lines.append("| R2 (code) | stop PC | R0 | LR | string at LR | string at R0 |")
+    lines.append("|---:|---|---|---|---|---|")
+    for r2 in (0, 1, 2, 28, 29, 255):
+        uc = new_uc(fixed)
+        uc.reg_write(UC_ARM_REG_R0, RECORD)
+        uc.reg_write(UC_ARM_REG_R1, 0)
+        uc.reg_write(UC_ARM_REG_R2, r2)
+        uc.reg_write(UC_ARM_REG_R3, r2)
+        uc.reg_write(UC_ARM_REG_R4, RECORD)
+        uc.reg_write(UC_ARM_REG_R12, 0x1234)
+        uc.reg_write(UC_ARM_REG_SP, SP_TOP)
+        uc.reg_write(UC_ARM_REG_LR, CONTINUATION | 1)
+
+        def hook(uc, address, size, ud):
+            if address == CONTINUATION:
+                uc.emu_stop()
+
+        uc.hook_add(UC_HOOK_CODE, hook)
+        try:
+            uc.emu_start(HELPER | 1, CONTINUATION, count=2000)
+        except Exception as exc:
+            lines.append(f"| {r2} | ERROR: {exc} | | | | |")
+            continue
+        r = regs_of(uc)
+        slr = str_at(r, r["LR"]) or "-"
+        s0 = str_at(r, r["R0"]) or "-"
+        lines.append(f"| {r2} | 0x{r['PC']:08X} | 0x{r['R0']:08X} | 0x{r['LR']:08X} | {slr} | {s0} |")
+    lines.append("")
+
+    # 4b. full formatter emulation
+    lines.append("### 4b. Full formatter emulation (patched formatter + firmware sprintf)")
+    lines.append("")
+    lines.append(f"Record at 0x{RECORD:08X} (first halfword = 0), buffer result read at 0x{RECORD+2:08X}.")
+    lines.append("")
+    lines.append("| R2 (code) | result PC | buffer content (cp1251) |")
+    lines.append("|---:|---|---|")
+    for r2 in list(range(1, 29)) + [0, 29, 255]:
+        uc = new_uc(fixed)
+        uc.reg_write(UC_ARM_REG_R0, RECORD)
+        uc.reg_write(UC_ARM_REG_R1, 0)
+        uc.reg_write(UC_ARM_REG_R2, r2)
+        uc.reg_write(UC_ARM_REG_R12, 0x1234)
+        uc.reg_write(UC_ARM_REG_SP, SP_TOP)
+        uc.reg_write(UC_ARM_REG_LR, RET_STOP | 1)
+
+        def hook2(uc, address, size, ud):
+            if address == RET_STOP:
+                uc.emu_stop()
+
+        uc.hook_add(UC_HOOK_CODE, hook2)
+        try:
+            uc.emu_start(FORMATTER | 1, RET_STOP, count=500000)
+        except Exception as exc:
+            lines.append(f"| {r2} | ERROR: {exc} | |")
+            continue
+        r = regs_of(uc)
+        raw = bytes(uc.mem_read(RECORD + 2, 48))
+        txt = c1251(raw.split(b"\x00")[0]).rstrip()
+        lines.append(f"| {r2} | 0x{r['PC']:08X} | {txt!r} |")
     lines.append("")
     lines.append("Interpretation:")
-    lines.append("- If R1=0 rows produce the fallback while R1=1 rows produce real strings,")
-    lines.append("  the helper's `CMP R1, #1 / BLO` guard is wrong for the real caller context.")
-    lines.append("- If R0 after the helper is not a valid string pointer, the result register")
-    lines.append("  or the final ADD is wrong.")
+    lines.append("- 4a shows which codes take the fallback and where the string pointer lands.")
+    lines.append("- 4b is the end-to-end check: every code 1..28 must produce its NAVSCR")
+    lines.append("  string in the buffer; codes outside 1..28 must produce the 20-space fallback.")
+    lines.append("- If 4b shows empty/garbage buffers for valid codes, the patch itself is broken")
+    lines.append("  (table base, result register, or sprintf handoff).")
 
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-print(f"Wrote {OUT}")
-print(f"Formatter call sites found: {len(call_sites)}")
+print(f"Wrote {OUT}; call sites: {len(call_sites)}")
