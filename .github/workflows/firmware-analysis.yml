@@ -40,6 +40,10 @@ jobs:
         run: |
           python firmware-analysis/trace_global_2c51.py
           cat firmware-analysis/global-20002c51-trace.md
+      - name: Trace selector dispatch chain
+        run: |
+          python firmware-analysis/trace_dispatch_chain.py
+          cat firmware-analysis/dispatch-chain-trace.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
@@ -54,6 +58,7 @@ jobs:
             firmware-analysis/startup-data-decode.md
             firmware-analysis/transport-path-trace.md
             firmware-analysis/global-20002c51-trace.md
+            firmware-analysis/dispatch-chain-trace.md
             firmware-analysis/fixed-hex-validation.md
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
           if-no-files-found: error
