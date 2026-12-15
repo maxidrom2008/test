@@ -33,6 +33,20 @@ def rn(reg):
 def is_store(x):
     m=x.mnemonic.lower()
     return m.startswith(("str","stm","stc"))
+def call_write_info(target,args):
+    if target is None:
+        return None
+    t=target & ~1
+    dest=None; size=None
+    if t in (0x08020F0A,0x08020F4E,0x08020630):
+        dest,size=args[0],args[1]
+    elif t==0x08020D78:
+        dest,size=args[0],args[2]
+    elif t==0x08020604:
+        dest=args[0]
+    if isinstance(dest,int) and OBJECT <= dest < OBJECT+0x1000:
+        return dest,size
+    return None
 def mem_ea(x,regs):
     for o in x.operands:
         if o.type!=ARM_OP_MEM: continue
@@ -88,8 +102,9 @@ for i,x in enumerate(ins):
             args=tuple(regs.get(r) for r in ("r0","r1","r2","r3"))
             if any(isinstance(v,int) and OBJECT <= v < OBJECT+0x1000 for v in args):
                 call_candidates.add((y.address,immop(y),args,x.address))
-            # Also flag a bounded write whose destination/length range crosses MSG.
-            if isinstance(args[0],int) and isinstance(args[1],int) and args[0] <= FIELD < args[0]+max(0,args[1]):
+            # Track known memory-write helpers using their actual ABI signatures.
+            write_info=call_write_info(immop(y),args)
+            if write_info is not None:
                 call_candidates.add((y.address,immop(y),args,x.address))
         if is_store(y):
             ea=mem_ea(y,regs)
@@ -134,7 +149,8 @@ def scan_seed(start, initial, label, max_count=240):
             args=tuple(regs.get(r) for r in ("r0","r1","r2","r3"))
             if any(isinstance(v,int) and OBJECT <= v < OBJECT+0x1000 for v in args):
                 seed_calls.add((y.address,immop(y),args,label))
-            if isinstance(args[0],int) and isinstance(args[1],int) and args[0] <= FIELD < args[0]+max(0,args[1]):
+            write_info=call_write_info(immop(y),args)
+            if write_info is not None:
                 seed_calls.add((y.address,immop(y),args,label))
         if is_store(y):
             ea=mem_ea(y,regs)
