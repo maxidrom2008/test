@@ -53,7 +53,7 @@ found = set()
 for i, inst in enumerate(ins):
     if (not inst.id or inst.mnemonic.lower() != "movw" or
             len(inst.operands) < 2 or inst.operands[0].type != ARM_OP_REG or
-            imm(inst) != 0xF128):
+            imm(inst) != 0x4EB8):
         continue
 
     dest_reg = inst.operands[0].reg
