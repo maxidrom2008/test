@@ -123,6 +123,14 @@
 - [x] Commit: `cf0e1baf371e10da6f418fac26443c32415cd49d` (`Trace callback installed by NDTP command handler`).
 - [x] Actions run №181 / ID `49595989833` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
 - [ ] После завершения run №181 проверить все memory writes и calls callback `0x08053AB0`; затем trace helper `0x080502CC` и caller conditions для table index 23. Приоритет — доказать или исключить запись в `0x20015496`.
+
+### Результаты command-installed callback run №181 (2026-12-15)
+
+- [x] Run №181 / ID `49595989833` завершился `success`; job ID `152726001928`, все шаги успешны. Artifact ID `16908190434`, SHA-256 `543c1c68f16cb1dba42d4490905a82f2ad8a38365641335c5252579130f85695`, распакован в `/tmp/fw181`; изучен `ndtp-callback-registration.md`.
+- [x] Callback `0x08053AB0`, установленный в `[object+0x5C0]` handler-ом `0x08053A88`, разбирает входную строку в `object+0x66`: заменяет байты `0xA7` на `0x5F`, выполняет string comparisons через `0x08020CE2`, проверяет/обрабатывает checksum и вызывает parser `0x08054C40` с буфером `object+0x73` и destination/structure `object+0x134`.
+- [x] В ветке, где глобальный byte `0x20013389 == 1`, callback устанавливает его в 2 и вызывает `0x0803AEE2`, затем `0x080536A8`. Это потенциально значимые interprocedural side effects; эти функции ещё не разобраны.
+- [x] В CFG walk callback `0x08053AB0` (до 120 инструкций) не обнаружен direct store с displacement >= `0x500`, в частности не найден direct store в `object+0x5DE`. Это не исключает side effects вызываемых helper-ов и пути за пределами ограниченного CFG.
+- [ ] Следующий шаг: проследить `0x080536A8`, `0x0803AEE2`, `0x08054C40` и setter helper `0x080502CC`; увеличить CFG budget callback-а `0x08053AB0` и проверить, меняют ли эти функции `0x20015496`, `0x20014960` или event flags. Не считать callback исключённым, пока не закрыты его helper calls.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
