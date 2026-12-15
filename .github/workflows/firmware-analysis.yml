@@ -72,6 +72,10 @@ jobs:
         run: |
           python firmware-analysis/trace_ndtp_targeted_cfg.py
           cat firmware-analysis/ndtp-targeted-cfg.md
+      - name: Trace NDTP slot callback registration
+        run: |
+          python firmware-analysis/trace_ndtp_slot_callback.py
+          cat firmware-analysis/ndtp-slot-callback-trace.md
       - name: Inspect NDTP candidate callees
         run: |
           python firmware-analysis/trace_ndtp_candidate_callees.py
@@ -109,6 +113,7 @@ jobs:
             firmware-analysis/ndtp-targeted-cfg.md
             firmware-analysis/ndtp-msg-writers.md
             firmware-analysis/ndtp-candidate-callees.md
+            firmware-analysis/ndtp-slot-callback-trace.md
             firmware-analysis/fixed-hex-validation.md
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
           if-no-files-found: error
