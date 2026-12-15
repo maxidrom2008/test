@@ -186,5 +186,43 @@ lines += [
     "- The global dispatch pointer 0x200160D0 controls an indirect MOV PC,R0; find its writers and runtime target to recover the caller path.",
     "- No firmware bytes are modified."
 ]
+
+# Trace the callback selected by table entry 8 and the helper it invokes.
+HELPER = 0x08020630
+CALLBACK = 0x0804AF72
+TABLE_ENTRY = 0x0805E260
+lines += ["", "## Selected callback table entry (index 8)", ""]
+for off in (0, 4, 8, 12, 16):
+    lines.append(f"- 0x{TABLE_ENTRY+off:08X}: 0x{word(TABLE_ENTRY+off):08X}")
+lines += ["", "## Callback body and helper 0x08020630", ""]
+for x in ins:
+    if CALLBACK <= x.address <= 0x0804AF90 and x.id:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += ["", "### Direct callsites of helper 0x08020630", ""]
+helper_calls = [x for x in ins if x.id and x.group(CS_GRP_CALL) and imm(x) == HELPER]
+for x in helper_calls:
+    lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += ["", "### Helper disassembly", ""]
+helper_start = next((i for i, x in enumerate(ins) if x.address == HELPER), None)
+if helper_start is None:
+    lines.append("- helper entry not decoded")
+else:
+    for x in ins[helper_start:]:
+        if not x.id:
+            continue
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        if x.address > HELPER and (x.mnemonic.lower() in ("bx", "pop") and ("lr" in x.op_str or "pc" in x.op_str)):
+            break
+        if x.address >= HELPER + 0x100:
+            break
+lines += ["", "### Constant data passed by callback 0x0804AF72", ""]
+const = bytearray()
+for a in range(0x080609B4, 0x080609F4):
+    if a not in mem or mem[a] == 0:
+        break
+    const.append(mem[a])
+lines.append(f"- 0x080609B4 bytes: {const.hex(' ')}")
+lines.append(f"- ASCII: {const.decode('ascii', errors='replace')!r}")
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; entry literal refs={len(literal_refs)}; aligned refs={len(aligned)}; +0x5C0 stores={len(hits)}; global refs={len(global_sites)}")
