@@ -675,6 +675,17 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `0x080337DE` вызывает три indirect callbacks из таблицы по адресу `0x20000308` и записывает два указателя в `[0x20000328]`/структуру; это не доказывает связь с NDTP MSG.
 - [x] Создан `firmware-analysis/trace_ndtp_callback_registration.py` (commit `1acf2717eeda13a7563b2b9f298647d994921aa7`) для выделенного отчёта по function region `0x0804E668..0x0804E7E4`, прямым ссылкам и всем decoded access с displacement +0x5C0.
 - [x] Workflow включает новый шаг `Trace NDTP callback registration candidate` и artifact `ndtp-callback-registration.md` (commit `92455d1ff35f21f73112b5ed84f15f9e1a638593`).
-- [x] Actions run №168 / ID `49588995894`, commit `92455d1ff35f21f73112b5ed84f15f9e1a638593`, job `152700785031` запущен; на последней проверке status `in_progress`, шаги 1–9 завершены успешно, шаг 10 выполнялся. Artifact ещё не сформирован. После завершения прочитать `ndtp-callback-registration.md`.
+- [x] Actions run №168 / ID `49588995894`, commit `92455d1ff35f21f73112b5ed84f15f9e1a638593`, job `152700785031` завершился `success`; все 26 шагов успешны. Artifact ID `16904171373`, SHA-256 `df9b7feb2a217ffe2815a98021d14c0dbbc6975e3b0ed650ae30530c5f76f435`, скачан в `/mnt/data/gd32f450-analysis-run168.zip`, распакован в `/tmp/fw168`.
 - [ ] Если R4 подтвердится как `0x20014EB8`, проследить callback target до тела функции и проверить, записывает ли он MSG byte `0x20015496`; если нет — продолжить поиск generic setter/indirect write/copy.
 - **HEX не изменялся.** Run №165 artifact содержал отдельный `FIXED.hex`, но он не менялся в этом цикле и не является исправлением NDTP MSG.
+
+
+### Уточнение callback-registration CFG после run №168 (2026-12-15)
+
+- [x] `ndtp-callback-registration.md` подтвердил код в районе callback store, но опроверг прежнюю привязку function entry к `0x0804E668`: адрес `0x0804E668` попадает в область данных/таблицы, а настоящий видимый PUSH-пролог начинается с `0x0804E714`.
+- [x] В начале `0x0804E714`: `MOV R6,R3`, `MOV R5,R2`, `MOV R4,R1`. Следовательно, store `0x0804E7E4: STR [R4,#0x5C0],R0` записывает callback в объект, переданный входным аргументом R1; источник callback — `[R5+8]` после вычисления индексированного указателя R5. Это уточняет dataflow, но не доказывает, что R1 = `0x20014EB8`.
+- [x] `0x0804E720` читает глобальный dispatch pointer `0x200160D0`; если он ненулевой, `0x0804E734 MOV PC,R0` выполняет косвенный переход. Нужны writers этого глобального указателя и фактическая таблица/target. Прямых immediate refs к entry `0x0804E714` текущий отчёт не обнаружил; прямой branch к `0x0804E668` из `0x0804E7F8` не следует трактовать как функцию из-за data/literal region.
+- [x] Скрипт `trace_ndtp_callback_registration.py` исправлен: entry перенесён на `0x0804E714`, добавлены поиск literal/aligned refs и локальные обращения к global dispatch pointer `0x200160D0`. Commit `125e8c549e4629acf66a95ac54b85fa72ba99555`.
+- [ ] Проверить следующий Actions run на commit `125e8c549e4629acf66a95ac54b85fa72ba99555`; прочитать обновлённый отчёт, особенно список materialization/use для `0x200160D0`.
+- [ ] Найти все writers `0x200160D0`, установить callback/handler target и callers function `0x0804E714`; восстановить R1 (NDTP object?) и R2 (descriptor table), затем декодировать запись `[R5+8]`.
+- **HEX не изменялся.** Run №168 лишь статически подтвердил функцию-кандидат; ни callback target, ни runtime заполнение MSG пока не установлены.
