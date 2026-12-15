@@ -143,9 +143,9 @@ lines += ["", "## Direct caller contexts for NDTP task/state handler", ""]
 task_callers = sorted({src for src, _, _ in refs[0x08043710]})
 if task_callers:
     for src in task_callers:
-        lines.append(f"### Caller window around 0x{src:08X}")
+        lines.append(f"### Extended caller/function context around 0x{src:08X} (-0x120..+0x60)")
         for x in ins:
-            if src - 0x30 <= x.address < src + 0x40:
+            if src - 0x120 <= x.address < src + 0x60:
                 lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
         lines.append("")
 else:
@@ -197,7 +197,7 @@ lines += [
     "- The global object callback linkage is established for the object stored at 0x200148B4.",
     "- The 0x08053224 pointer family is not linked by this evidence to that object's +0x5C callback. Its table ownership and runtime reachability remain unresolved.",
     "- The selector update path and the code-7 write are statically consistent, but object identity with the NDTP builder's R5 object and runtime ordering are not established.",
-    "- Next: inspect direct caller windows and raw pointer occurrences for task handler 0x08043710. If no direct caller is found, trace scheduler/task descriptor registrations and indirect dispatch; prove the input R0 object before comparing it with 0x2001DF58.",
+    "- Direct caller found: 0x0804E2F0 executes MOV R0,R4 then BL 0x08043710. Next: use the extended caller context to establish where R4 originates (function argument vs derived object), then trace the provenance of that structure pointer and compare with 0x2001DF58.",
 ]
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
