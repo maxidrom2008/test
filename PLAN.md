@@ -130,7 +130,7 @@
 - [x] Callback `0x08053AB0`, установленный в `[object+0x5C0]` handler-ом `0x08053A88`, разбирает входную строку в `object+0x66`: заменяет байты `0xA7` на `0x5F`, выполняет string comparisons через `0x08020CE2`, проверяет/обрабатывает checksum и вызывает parser `0x08054C40` с буфером `object+0x73` и destination/structure `object+0x134`.
 - [x] В ветке, где глобальный byte `0x20013389 == 1`, callback устанавливает его в 2 и вызывает `0x0803AEE2`, затем `0x080536A8`. Это потенциально значимые interprocedural side effects; эти функции ещё не разобраны.
 - [x] В CFG walk callback `0x08053AB0` (до 120 инструкций) не обнаружен direct store с displacement >= `0x500`, в частности не найден direct store в `object+0x5DE`. Это не исключает side effects вызываемых helper-ов и пути за пределами ограниченного CFG.
-- [ ] Следующий шаг: проследить `0x080536A8`, `0x0803AEE2`, `0x08054C40` и setter helper `0x080502CC`; увеличить CFG budget callback-а `0x08053AB0` и проверить, меняют ли эти функции `0x20015496`, `0x20014960` или event flags. Не считать callback исключённым, пока не закрыты его helper calls.
+- [x] Helper calls `0x080536A8`, `0x0803AEE2`, `0x08054C40`, `0x080502CC` и CFG callback `0x08053AB0` разобраны в run №182; оставшаяся косвенная таблица `0x0805ED4C` вынесена в отдельный следующий этап.
 
 ### Следующий инструментальный шаг: callback helper side effects (2026-12-15)
 
@@ -148,6 +148,13 @@
 - [x] Helper `0x0803AEE2` вызывает `0x08036782` с константными аргументами; в ограниченном CFG прямой записи MSG нет. Helper `0x080502CC` нормализует/копирует строку из `object+0x138` в глобальный буфер `0x2001EFB8` длиной 16; MSG field не затрагивается.
 - [x] В CFG `0x08053AB0` не найден прямой store с displacement >= `0x500`; остаётся косвенный вызов из таблицы `0x0805ED4C` как главный незакрытый путь.
 - [ ] Следующий шаг: декодировать 53 записи таблицы `0x0805ED4C` (stride `0x0C`: name/string pointer, handler pointer +4, match/value +8), вывести все handler targets и проследить их CFG/data-flow и indirect calls до конечных stores. Особо проверить любые обращения к `0x20015496`, `object+0x5DE`, `0x20014960` и event flags.
+
+### Следующий инструментальный шаг: secondary callback table (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` дополнен декодированием 53 записей таблицы `0x0805ED4C` со stride `0x0C`: string pointer `[entry+0]`, callback pointer `[entry+4]`, match/value `[entry+8]`. Для каждого уникального callback строится ограниченный CFG walk (до 120 инструкций), собираются stores с displacement >= `0x500`, calls и прямые stores `+0x5DE`.
+- [x] Commit: `04cd4c412cb0bfcca55397c21ccba60c76957b55` (`Trace secondary callback table used by NDTP input parser`).
+- [x] Actions run №183 / ID `49597239671` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №183 изучить все пары name/handler/match и найти callback-ы, которые пишут в MSG или вызывают setter/copy helpers. Если ни один handler не пишет напрямую, проследить indirect calls и pointer destinations до конечных stores.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
