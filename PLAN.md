@@ -465,3 +465,5 @@ Workflow запускается при изменениях в `firmware-analysi
 - Скрипт commit: `a0c4f18067bf65fbf18a0d57d281f19a21e2b452`; исправление остановки на branch commit: `497a9b54fc0b96c0ce657274225faa0dfc9bb17b`; workflow commit: `90d7e6ac029db346db012b1037ed89cad3e93c45`.
 - [ ] Проверить новый Actions run и список callee-функций, получающих object pointer; приоритет — setter/initializer, memcpy/memset и task/callback registrations.
 - Ограничение: это локальная эвристика, не полноценный interprocedural dataflow; indirect calls и pointer storage требуют отдельного анализа.
+
+- Workflow-triggered runs: `49572943140` (script commit, before workflow update), `49572981837` (branch-boundary fix), `49573003127` (workflow includes new step). Проверять результат прежде всего в run `49573003127`; на момент записи runs были `in_progress`.
