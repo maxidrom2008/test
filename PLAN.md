@@ -716,3 +716,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `trace_ndtp_candidate_callees.py` expanded to inspect helpers `0x08020630`, `0x08020CE2`, `0x08020FF8`; commit `bbb70524997c643ac268fe990e36097952c1efb3`.
 - [ ] Проверить run after commit `bbb70524...`; определить точную семантику `0x08020630` and whether it writes at/after buffer length, then verify whether callbacks `0x0804AF72`/others can affect MSG byte `0x20015496`.
 - **HEX не изменялся.**
+
+### Проверка форматирующего helper и дальнейшие state callbacks (2026-12-15)
+
+- [x] Run №174 / ID `49591703790`, commit `bbb70524997c643ac268fe990e36097952c1efb3`, job `152710583686` success, 30 steps; artifact `16905895451` downloaded to `/mnt/data/gd32f450-analysis-run174.zip`, extracted `/tmp/fw174`.
+- [x] `0x08020630` — bounded string-format helper: computes destination end as `dest + length - 1` before formatting; for callback `0x0804AF72`, dest=`object+0x5CA`, length=`0x14`, so last byte is `object+0x5DD`. It does not write past the 20-byte buffer into MSG byte `object+0x5DE`. Adjacent-buffer hypothesis ruled out for this helper.
+- [x] Table interpretation extended: `+0x0C` and `+0x10` columns are the main state callbacks invoked by `0x0804E714` depending on object state `+0x65`; these are distinct from the optional `+0x08` callback installed into `object+0x5C0`.
+- [x] Added main state callback targets `0x08041678`, `0x08044FBA`, `0x08044FAA`, and helper `0x0804E800` to callee trace; commit `4b264522843b18d2202c36ed8f951b4d330a0bfc`.
+- [ ] Проверить run №175 после commit `4b264522...`; приоритетно проверить, записывают ли state callbacks `0x08041678`, `0x08044FBA`, `0x08044FAA` byte `[object+0x5DE]` или вызывают setter/copy, и проследить, какая ветка `object+0x65` активна перед builder.
