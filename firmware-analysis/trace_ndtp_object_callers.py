@@ -68,7 +68,9 @@ for i,x in enumerate(ins):
        lines.append(f"- 0x{z.address:08X}: {z.mnemonic} {z.op_str}")
      lines.append("")
    # Caller-saved regs no longer known.
-   for r in ("r0","r1","r2","r3","r12","lr"): regs.pop(regids[r],None)
+   for r in ("r0","r1","r2","r3","r12","lr"):
+            rid=regids.get(r)
+            if rid is not None: regs.pop(rid,None)
   # A branch changes path; stop local linear walk after reporting it.
   elif y.group(1): # unused sentinel; kept intentionally neutral
    pass
