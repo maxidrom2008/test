@@ -1022,3 +1022,15 @@ Workflow запускается при изменениях в `firmware-analysi
 - `0x08020F0A` — byte/halfword/word zero-fill helper (memset-подобная функция). `0x0804AF90` вызывает его с R0=NDTP object и длиной `0x679`, что подтверждает полную очистку NDTP object при этом пути и начальное MSG=0.
 - `0x0804AFC0` — не найденный writer MSG: на входе R5=указатель входного потока (R1), R4=другой owner/context (R0); поток читается через `0x08047238`, а локальные stores идут через R4. Его нельзя трактовать как direct NDTP object writer только потому, что один caller передаёт NDTP pointer в R1.
 - Следующая цель анализа: проследить callback, вызываемый из `0x0804B08C` через object+0x5C0, включая все возможные callback targets и их memory effects; отдельно разобрать global dispatch pointer `0x200160D0` и его runtime state targets. Это наиболее вероятные оставшиеся непрямые пути, не исключённые локальным сканом MSG.
+
+
+## Проверка callback targets из descriptor tables
+
+- По `ndtp-callback-tables.md` возможные callbacks из word +0x08: `0x0804AC34`, `0x0804AEFC`, `0x0804AF54`, `0x0804AF72`. Активный target зависит от runtime index/state.
+- Повторная проверка тел:
+  - `0x0804AC34`: пишет только object+0x6B4 и object+0x6B8; вызывает `0x08020FF8`.
+  - `0x0804AEFC`: форматирует 30 байт в destination object+0x679 из source object+0x66.
+  - `0x0804AF54`: форматирует 16 байт в destination object+0x697 из source object+0x66.
+  - `0x0804AF72`: форматирует 20 байт в destination object+0x5CA из source object+0x66. Максимальный последний байт — +0x5DD; MSG расположен на +0x5DE, то есть callback заканчивает запись ровно перед MSG.
+- Следовательно, все четыре callback targets из трёх descriptor tables исключены как непосредственные writers MSG +0x5DE в изученных телах; в частности, прежнее подозрение на переполнение callback `0x0804AF72` не подтверждается.
+- Следующий приоритет: runtime target/state provenance для глобального dispatch pointer `0x200160D0`, а также внешние transport/descriptor paths, которые могут передать MSG через косвенный destination pointer.
