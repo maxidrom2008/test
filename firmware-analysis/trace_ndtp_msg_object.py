@@ -36,7 +36,7 @@ lines=["# NDTP MSG object 0x20014EB8 static trace","",
        f"- Firmware: {HEX.name}",
        f"- Object base at NDTP call-site 0x0804E2F0: 0x{OBJECT:08X}.",
        f"- MSG byte offset: +0x5DE; effective address: 0x{FIELD:08X}.",
-       f"- Separate event-handler object: 0x{EVENT_OBJECT:08X}; its +0x5DE field is 0x{EVENT_FIELD:08X}.",
+       f"- Routine 0x0803EBF0 initially loads context base 0x{EVENT_OBJECT:08X}, then reloads R8 to NDTP base 0x{OBJECT:08X} before the MSG store.",
        "- Object identity is derived from caller argument provenance and the reachable CFG path, not from a linear MOVW/MOVT scan.",
        "- Static analysis only; runtime execution and actual MSG content are not verified.","",
        "## Every decoded memory operand using displacement +0x5DE",""]
@@ -87,12 +87,29 @@ for lo,hi in ((0x0802DA4E,0x0802DA62),(0x0804CBB0,0x0804CBE4),
         if lo<=x.address<hi: lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
     lines.append("")
 
+lines += ["## Resolved writer provenance at 0x0803F04C","",
+          "- At 0x0803EBF6/0x0803EBFA, R8 is initially materialized as 0x2001DF58.",
+          "- This value is overwritten by MOVW R8,#0x4EB8 at 0x0803EE80 and MOVT R8,#0x2001 at 0x0803EE94, yielding R8=0x20014EB8.",
+          "- No instruction in the decoded interval 0x0803EE94..0x0803F04C writes R8.",
+          "- R7 is materialized as 0x20014960 by MOVW at 0x0803EE78 and MOVT at 0x0803EE8C. At 0x0803F018, LDRB R0,[R7] loads the message-code byte; no intervening instruction writes R0 before 0x0803F04C.",
+          "- 0x0803F01A compares R0 with 0x1C and branches to 0x0803F0D0 when R0>28. Otherwise execution falls through to 0x0803F04C: STRB R0,[R8,#0x5DE].",
+          "- Therefore 0x0803F04C writes to 0x20014EB8+0x5DE = 0x20015496. The earlier attribution to 0x2001DF58 was incorrect because it missed the later R8 MOVW/MOVT overwrite.",
+          "- On the accepted path, 0x0803F050..0x0803F052 increments NDTP object+0x658.",
+          "",
+          "## Focused message-code writer windows",""]
+for lo,hi in ((0x0803EE70,0x0803EEA4),(0x0803EF66,0x0803EF88),(0x0803F018,0x0803F056)):
+    lines.append(f"### 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo<=x.address<hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+
 lines += ["## Interpretation","",
           "- The NDTP task handler passes its input structure to builder 0x08034004; builder reads [R5+0x5DE] at 0x08034032.",
-          "- With the CFG-grounded input base, that read is from 0x20014EB8+0x5DE = 0x20015496.",
-          "- The known event-handler write at 0x0803F04C uses [R8+0x5DE] after loading R8=0x2001DF58, i.e. address 0x2001E536. It is a different object and does not directly populate 0x20015496.",
-          "- The prior 0x2001F128/0x2001F706 conclusion was a false positive from linear decoding at 0x0804DF12, which is not on the reachable CFG predecessor chain to 0x0804E2F0.",
-          "- Only two decoded operands with displacement +0x5DE are currently known: builder read 0x08034032 and event-handler write 0x0803F04C. Indirect writes, bulk copies, DMA, or generic setters remain possible.",
+          "- The event/state routine 0x0803EBF0 is the actual writer for that same NDTP byte at 0x0803F04C.",
+          "- The write is conditional: selector byte [0x20014960] must be <=0x1C (28). Values above 28 skip the store, leaving MSG unchanged.",
+          "- The prior statement that 0x0803F04C writes to 0x2001E536 was false; the initial R8=0x2001DF58 is replaced before the store.",
+          "- The prior 0x2001F128/0x2001F706 conclusion remains a false positive from linear decoding at 0x0804DF12, which is not on the reachable CFG predecessor chain to 0x0804E2F0.",
           "- No firmware bytes are modified."]
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
 print(f"Wrote {OUT}; +0x5DE accesses={len(hits)}; direct base materializations={len(mats)}")
