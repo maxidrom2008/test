@@ -1053,3 +1053,16 @@ Workflow запускается при изменениях в `firmware-analysi
 - Её stores по CFG: object+0x66 (входные данные), +0x130, +0x170, +0x174, +0x1AC, +0x6A8, +0x6B0; она вызывает object callback `[object+0x5C0]` в `0x0804B08C` при обработке CR/LF и очищает callback field в `0x0804B168` на ветке возврата 1.
 - В просмотренном CFG нет store в object+0x5DE; direct +0x5DE store по-прежнему только отдельный event-handler object `0x2001DF58`. Прежнюю запись, будто R4 у `0x0804AFC0` — другой owner/context, считать исправленной.
 - Следующий объектный callback путь `0x0804B08C` зависит от `object+0x5C0`; известные targets из descriptor tables (`0x0804AC34`, `0x0804AEFC`, `0x0804AF54`, `0x0804AF72`) не пишут MSG в проверенных телах. Отдельно остаётся task callback из `[slot+8]` в `0x08043734/0x0804373A`.
+
+
+## Результаты task-slot payload trace — run №196 (2026-12-15)
+
+- Actions run №196 / ID `49627579359`, commit `40be3933a72ed2c7d728ab32da32bebae55d8075`, job `152839520609` завершился `success`; artifact ID `16920383592`, SHA256 `65eaabce5c51038349a595f0ca8d3713926c3c3b0031f6b89012a523fe8b3eb3`.
+- Новый CFG scan функции `0x08043710` обнаружил пять stores в callback payload `[slot+8]`: `0x080437A4`, `0x08043814`, `0x0804383C`, `0x08043860`, `0x080438E8`. Это важное отличие от предыдущего скана, который смотрел только на slot bases +0x08/+0x14/+0x20 и не отслеживал динамический slot pointer из object+0x60.
+- Три callback values восстановлены точно: `0x08043814` записывает Thumb pointer `0x0803DF0F` (entry `0x0803DF0E`); `0x0804383C` записывает `0x08036589` (entry `0x08036588`); `0x08043860` записывает `0x0803DE8F` (entry `0x0803DE8E`). `0x080437A4` записывает ноль (сброс callback). Значение в `0x080438E8` пока не восстановлено.
+- `0x08043734` загружает callback из `[slot+8]`, `0x0804373A` вызывает его через BLX с R0=NDTP object. Значит callbacks `0x0803DF0E`, `0x08036588`, `0x0803DE8E` — новые реальные кандидаты на indirect memory effects в NDTP object и должны быть проверены на запись object+0x5DE.
+- Уточнено, что stores `0x0804E4A2` и `0x0804E4CE` не относятся к NDTP slot payload: обе инструкции используют R1=`0x2001F128`, пишут в глобальную state structure +8; не считать их stores в object+0x10/+0x1C/+0x28.
+- В `trace_ndtp_callback_registration.py` добавлены focused windows для task callback setters и вывод switch table. Commit `95b09b20973c631b2fa9a6c6d6a60c0d9941b21d`.
+- В `trace_ndtp_candidate_callees.py` добавлены targets `0x0803DF0E`, `0x08036588`, `0x0803DE8E` для body/memory-effects inspection. Commit `3bac018be781e83d813c7f1361813a548e5d0e4f` (текущий main head при фиксации).
+- Actions run на commit `95b09b20973c631b2fa9a6c6d6a60c0d9941b21d` появился как run №197 / ID `49628354491` (queued на момент проверки); он не включает второй commit `3bac018...`, поэтому дождаться также run на текущем HEAD или повторно проверить run list.
+- Следующий шаг: получить callback function bodies и определить, какие из трёх targets действительно вызывают `0x08034004`/transport или записывают object+0x5DE; отдельно разрешить `0x080438E8` и все TBB case targets. HEX не изменялся.
