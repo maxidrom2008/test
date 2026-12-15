@@ -169,7 +169,16 @@
 - [x] `trace_ndtp_callback_registration.py` дополнен CFG traces для owner state-machine `0x0804D190` (до 600 инструкций) и init helpers `0x080539C4`, `0x08048D34`, `0x0804B36C` (до 180 инструкций). Скрипт собирает STR/STM к смещениям `+0x08`, `+0x14`, `+0x20`, `+0x60`, `+0x64` и все call targets.
 - [x] Commit: `27be31657e9ae023537e0633eea6d31e5cdc07fd` (`Trace NDTP task slot callback initialization paths`).
 - [x] Actions run №184 / ID `49598724775` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
-- [ ] После завершения run №184 установить, где и какими значениями инициализируются `[0x20014EC0]`, `[0x20014ECC]`, `[0x20014ED8]`; если stores отсутствуют, проследить bulk copy/descriptor source и все функции, передающие object pointer в setters. Затем разобрать фактический callback target, вызываемый в `0x0804373A`.
+- [x] Run №184 завершился `success`; результаты и ограничение TBH switch зафиксированы ниже. Следующий анализ должен пройти switch table в `0x08048D34`, а не считать отсутствие stores в его неполном CFG доказательством.
+
+### Результаты slot callback writer run №184 (2026-12-15)
+
+- [x] Run №184 / ID `49598724775` завершился `success`; job ID `152735790020`, все шаги успешны. Artifact ID `16908477853`, SHA-256 `a80336d8acbdb566454541d69c1acb97464414a4cf0180ecc1cf8f9b639bd92c`, распакован в `/tmp/fw184`; изучен `ndtp-callback-registration.md`.
+- [x] Owner state-machine `0x0804D190` (CFG walk 600 инструкций) пишет slot cursor `[object+0x60]` в `0x0804E2D0`; в просмотренном CFG нет stores к callback slots `+0x08/+0x14/+0x20` и нет store к `[object+0x64]`. Он содержит много state updates к `+0x5BA`, `+0x5BC`, `+0x178`, `+0x6BC..+0x6CD`, но не к MSG `+0x5DE`.
+- [x] `0x080539C4` не пишет slot/cursor fields, но содержит global indirect dispatch через `[0x2001EFCC]`; `0x0804B36C` только записывает `0x3D` в `[object+0x65]`.
+- [x] Важное ограничение: `0x08048D34` — функция, получающая object pointer в R1 (сохраняет его в R5), но CFG walker остановился на `TBH [PC,R0,LSL#1]` в `0x08048DB0` после `CMP R0,#0x1F`. Следовательно, зафиксированные 35 инструкций не покрывают 32 switch cases; отсутствие slot stores в этом отчёте НЕ является доказательством отсутствия записей в остальных case branches.
+- [x] TBH table расположен с `0x08048DB4`, содержит 32 halfword offsets; targets вычисляются как `table_base + 2*entry`. Примеры targets: case 0 -> `0x08048DF4`, case 1 -> `0x08049186`, case 2 -> `0x08048E0E`, case 3/default -> `0x0804965A`, case 4 -> `0x080491FE`. Полный список и case CFG ещё нужно вывести автоматически.
+- [ ] Следующий шаг: добавить корректное TBH/TBB table traversal в `walk_cfg`, проследить все 32 cases функции `0x08048D34`, дополнительно включить owner/caller `0x0804CBB0` и parser `0x0804AFC0`; искать stores в object slots `+8/+0x14/+0x20`, `+0x5DE`, и indirect calls. Только после этого решать, где инициализируется callback для `0x0804373A`.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
