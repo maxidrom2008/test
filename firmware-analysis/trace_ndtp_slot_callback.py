@@ -86,8 +86,12 @@ def scan(start,initial,origin,memory_init=None):
             if isinstance(ea,int) and ea in CALLBACK_ADDRS and is_store(x):
                 src=regname(ops[0].reg) if ops and ops[0].type==ARM_OP_REG else "?"
                 writes.append((x.address,x.mnemonic,x.op_str,f"0x{ea:08X}",expr_text(regs.get(src)),origin))
-        # Track destination register and symbolic affine slot expression.
-        if ops and ops[0].type==ARM_OP_REG:
+        # Track only instructions that actually write operand 0. Branches,
+        # compares, tests, stores and BLX use operand 0 as an input and must
+        # not destroy the symbolic callback pointer.
+        readonly = (m.startswith(("str","stm","cmp","cmn","tst","teq","cbz","cbnz",
+                                  "b","bl","bx","push","pop","it","nop","svc","bkpt")))
+        if ops and ops[0].type==ARM_OP_REG and not readonly:
             d=regname(ops[0].reg); val=None
             if loaded is not None:val=loaded
             elif m.startswith("ldrb") and len(ops)>1 and ops[1].type==ARM_OP_MEM:
