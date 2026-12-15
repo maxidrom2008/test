@@ -619,3 +619,6 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Это не доказывает отсутствия callback writer: сканер пока не переносит memory value `[object+0x60]` между store/load и не регистрирует вызовы, в которые передаётся computed slot pointer. Callback target остаётся неизвестным.
 - [ ] Расширить slot scanner: добавить local memory-state для `STR Rslot,[object+0x60]` → `LDR Rslot,[object+0x60]`, а также регистрировать BL/BLX, где R0-R3 содержат `object+12*index` или `object+12*index+8`. По найденным call targets построить CFG и проверить, кто устанавливает callback pointer и может ли он писать `object+0x5DE`.
 - **HEX не изменялся.**
+
+- [x] Slot scanner upgraded to track local memory state across `[object+0x60]` store/load and to record calls where R0-R3 carry symbolic `object+12*index` slot pointers or callback values; added a seed for the proven handler callback path. Commit `17809f862b8fbf5a65d18bc8a70bc147be7b02b8`.
+- [ ] Проверить новый run после commit `17809f862...`; убедиться, что отчёт показывает загрузку `[slot+8]` и косвенный `BLX R1`, а также перечисляет любые calls, получающие slot pointer. Затем CFG-проверить setter/copy callees.
