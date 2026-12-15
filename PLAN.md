@@ -75,6 +75,14 @@
 - [x] Исходный HEX не изменён. Отдельный `FIXED.hex` в artifact относится к ранее существовавшей сборке/патчу и не доказывает исправление NDTP MSG; runtime-теста нет.
 - [ ] Следующий шаг: разобрать реализацию helper `0x08020630` (пролог, аргументы, все store/copy/format операции), особенно влияет ли он на байт `0x20015496`. Параллельно проследить callback `0x0804AF72` и данные `0x080609B4`; затем исследовать writers/target global dispatch pointer `0x200160D0`.
 
+### Следующий инструментальный шаг: callback helper (2026-12-15)
+
+- [x] `firmware-analysis/trace_ndtp_callback_registration.py` расширен: теперь отчёт печатает выбранную запись таблицы index 8, тело callback `0x0804AF72`, direct callsites и дизассемблирование helper `0x08020630`, а также bytes/ASCII данных по `0x080609B4`.
+- [x] Commit скрипта: `3e12d819b0011bfcaadfd88e734a77fc6c0a475a`.
+- [x] GitHub Actions run №176 / ID `49592896308` запущен на указанном commit; на последней проверке `queued`, job ID `152714890809`, artifact пока отсутствует. Это ожидание workflow, не активное время анализа.
+- [ ] После завершения run №176 скачать artifact, прочитать `ndtp-callback-registration.md`, определить, пишет ли helper `0x08020630` в диапазон `0x20015496` или только в соседний буфер. Если helper generic, классифицировать операции по аргументам/ветвям, не только по mnemonic.
+- [ ] Отдельно проверить run №175 / ID `49592560446` (commit `4b264522843b18d2202c36ed8f951b4d330a0bfc`): на последней проверке job ID `152713674057` выполнял `Inspect NDTP candidate callees`; дождаться завершения и использовать его `ndtp-candidate-callees.md`/table decode, если artifact отличается.
+
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
