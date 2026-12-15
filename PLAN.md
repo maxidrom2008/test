@@ -272,14 +272,23 @@
 - [x] Run №190 / ID `49605506208` завершился `failure` на шаге `Trace NDTP callback registration candidate` (job ID `152760190067`); traceback `trace_ndtp_callback_registration.py:449`, `NameError: immop is not defined`. Предшествующие workflow steps прошли; artifact не создан. Ошибка в новом диагностическом скрипте, не в прошивке.
 - [x] Исправлено извлечение immediate target: вместо несуществующей `immop()` используется поиск `ARM_OP_IMM` в operands. Commit: `ed9b50b3d74f3d1d361455941a568f42858f8a33` (`Fix direct caller target extraction in indexed MSG trace`).
 - [x] Actions run №191 / ID `49605968435` запущен на fix commit; последняя проверка `queued`, artifact пока отсутствует.
-- [ ] После завершения run №191 проверить helper `0x08055A5C` и caller context `0x08055E44`; установить фактический index и destination stores.
+- [x] Run №191 не дал artifact из-за SKIPDATA exception; исправление проверено в run №192. Ложный callsite `0x08055E44` отвергнут: прямой XREF scan его не подтвердил.
 
 ### Исправление SKIPDATA ошибки run №191 (2026-12-15)
 
 - [x] Run №191 / ID `49605968435` завершился `failure` на том же шаге `Trace NDTP callback registration candidate` (job ID `152761862680`); `capstone.CsError: Information irrelevant for 'data' instruction in SKIPDATA mode (CS_ERR_SKIPDATA)` на line 449 при вызове `x.group()` для SKIPDATA pseudo-instruction.
 - [x] Добавлен guard `if not x.id: continue` перед чтением instruction groups/operands; это тот же класс защиты, который ранее применялся в других Capstone scans. Commit: `255d981553320edef0b15a6de849fbbf81f50a2e` (`Skip Capstone data pseudo-instructions in caller scan`).
 - [x] Actions run №192 / ID `49606481139` создан на fix commit; последняя проверка `queued`, artifact пока отсутствует.
-- [ ] После завершения run №192 изучить `0x08055A5C` и caller context `0x08055E44`; восстановить effective address записей и фактический index.
+- [x] Run №192 завершился `success`; caller contexts восстановлены. Следующий шаг — полное тело helper `0x08055A5C` и callers его caller-функции `0x08041FD0`.
+
+### Результаты indexed MSG helper/caller run №192 (2026-12-15)
+
+- [x] Run №192 / ID `49606481139` завершился `success`; job ID `152763698000`, все шаги успешны. Artifact ID `16911584267`, SHA-256 `90276fd0066f66ca84fa6b667fbbd91af2ac25817ca9e291331d6f66b3a7e567`, распакован в `/tmp/fw192`; изучен `ndtp-callback-registration.md`.
+- [x] Прямые callers `0x08055CD2` установлены: `0x08041FA8` (R1=`0x40`, index 64; R0 — входной указатель caller-а), `0x08041FF6` внутри функции `0x08041FD0` (R1 — входной index, R0 — входной base pointer), и `0x0804E98C` (R1=`0x81`, после маски index=1; R0=R4 object). Предыдущий seed-scan кандидат `0x08055E44` не является прямым caller-ом; это ложноположительный результат линейного прохода через границу функции.
+- [x] Для прямого caller `0x0804E98C` index=1, поэтому destination helper-а `OBJECT+0xD0+0x1C` не пересекает MSG. Для `0x08041FA8` index=64, destination `R0+0x7D0`, также не совпадает с `OBJECT+0x5DE` при base=OBJECT.
+- [x] Caller `0x08041FD0` принимает base в R0 и index в R1; маскирует index до 7 бит, вычисляет entry `R0 + index*0x1C`, проверяет поля `+0xDC` и `+0xD4`, и только при выполнении divisibility condition вызывает `0x08055CD2` с тем же R0/R1. Фактический caller-ы `0x08041FD0`, base pointer и runtime index ещё не восстановлены.
+- [x] Helper `0x08055A5C` имеет 101 CFG-инструкцию. Он читает заголовок по R1, использует nibble из `[R1]` для выбора descriptor из таблицы `[R0+0x10 + nibble*4 +0xC]`, читает поля `[R1+4]` и `[R1+0xC]`, затем вызывает `0x08055C0C`. В напечатанных первых 24 инструкциях нет записи в MSG; CFG summary не вывел stores с displacement >= `0x500`, но полное тело и динамические stores не распечатаны, поэтому вывод о записи в +0x22 пока невозможен.
+- [ ] Следующий шаг: вывести все 101 инструкции helper `0x08055A5C`, CFG и stores helper-а `0x08055C0C`; восстановить callers функции `0x08041FD0` и проверить, может ли она получить `R0=0x20014EB8`, `R1=45`. Только если это подтверждается, считать индексированную запись потенциальным writer-ом `0x20015496`.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
