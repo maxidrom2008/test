@@ -649,3 +649,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Workflow включает шаг `Trace NDTP object and global callback fields` и artifact `ndtp-object-callbacks.md` (commit `8d231ee81697fe57ccdf514b6fe1f3ef10500c65`).
 - [ ] Проверить runs №162 / ID `49587908208`, №163 / ID `49588002319`, №164 / ID `49588034392`, №165 / ID `49588063453`; нужен последний успешный run на workflow commit №165, скачать artifact, проверить stores в `0x20015478`/`0x20014668`, callback targets и тела `0x080337A2`/`0x080337DE`. Если targets установлены, проверить, пишут ли они `0x20015496`.
 - **HEX не изменялся.**
+
+### Callback field writers обнаружены (2026-12-15)
+
+- [x] Run №165 / ID `49588063453`, workflow commit `8d231ee81697fe57ccdf514b6fe1f3ef10500c65`, job `152697408890` success, 28 steps; artifact `16904361226` скачан в `/mnt/data/gd32f450-analysis-run165.zip`, распакован в `/tmp/fw165`.
+- [x] `ndtp-object-callbacks.md` нашёл 4 записи в global callback field `0x20014668`: `0x0804217E` устанавливает Thumb target `0x08048D08`; `0x08049CC4` — `0x08048D1E`; `0x0804B5E2` — `0x0802E6E0`; `0x0804B642` — `0x0802E6EC`. Это реальные runtime callback registrations, а не только чтения.
+- [x] В object callback field `0x20015478` прямой writer пока не найден; load и indirect call подтверждены: `0x0804B084 LDR R1,[R4,#0x5C0]`, `0x0804B08C BLX R1` с R0=`0x20014EB8`. Для global callback подтверждены load `0x0804B026 LDR R3,[R7,#0x5B8]` и call `0x0804B02E BLX R3`.
+- [x] `trace_ndtp_candidate_callees.py` расширен на зарегистрированные callback targets `0x08048D08`, `0x08048D1E`, `0x0802E6E0`, `0x0802E6EC`; исправлен останов на conditional `POPNE` (commit `519d750909229e9a5b92048dfb1573d2d45395a4`).
+- [ ] Проверить run после commit `519d7509...`; изучить тела 4 callback targets и setter functions, содержащие stores `0x0804217E`, `0x08049CC4`, `0x0804B5E2`, `0x0804B642`. Найти условия, при которых каждый callback регистрируется, и проверить все target functions на write/copy в `0x20015496`.
+- **HEX не изменялся.**
