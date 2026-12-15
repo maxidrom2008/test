@@ -72,6 +72,10 @@ jobs:
         run: |
           python firmware-analysis/trace_ndtp_targeted_cfg.py
           cat firmware-analysis/ndtp-targeted-cfg.md
+      - name: Trace NDTP MSG writers and computed field addresses
+        run: |
+          python firmware-analysis/trace_ndtp_msg_writers.py
+          cat firmware-analysis/ndtp-msg-writers.md
       - name: Trace all message-code global writers and readers
         run: |
           python firmware-analysis/trace_message_code_global.py
@@ -99,6 +103,7 @@ jobs:
             firmware-analysis/ndtp-msg-object-trace.md
             firmware-analysis/ndtp-object-callers.md
             firmware-analysis/ndtp-targeted-cfg.md
+            firmware-analysis/ndtp-msg-writers.md
             firmware-analysis/fixed-hex-validation.md
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
           if-no-files-found: error
