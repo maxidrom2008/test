@@ -143,9 +143,9 @@ lines += ["", "## Direct caller contexts for NDTP task/state handler", ""]
 task_callers = sorted({src for src, _, _ in refs[0x08043710]})
 if task_callers:
     for src in task_callers:
-        lines.append(f"### Extended caller/function context around 0x{src:08X} (-0x600..+0x60)")
+        lines.append(f"### Extended caller/function context around 0x{src:08X} (-0x1000..+0x60)")
         for x in ins:
-            if src - 0x600 <= x.address < src + 0x60:
+            if src - 0x1000 <= x.address < src + 0x60:
                 lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
         lines.append("")
 else:
