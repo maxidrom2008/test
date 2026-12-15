@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Focused provenance report for the candidate NDTP callback store at 0x0804E7E4."""
+"""Trace the callback store at 0x0804E7E4 and its dispatch-table provenance."""
 from pathlib import Path
 from intelhex import IntelHex
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL
-from capstone.arm import ARM_OP_IMM, ARM_OP_MEM
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP
+from capstone.arm import ARM_OP_IMM, ARM_OP_MEM, ARM_OP_REG
 
 ROOT = Path("firmware-analysis")
 HEX = ROOT / "ASN_GD32F450_rev95_2026-11-09.hex"
 OUT = ROOT / "ndtp-callback-registration.md"
-TARGET = 0x0804E7E4
-FUNC = 0x0804E668
+STORE = 0x0804E7E4
+ENTRY = 0x0804E714
+DATA_TARGET = 0x0804E668
 OBJECT = 0x20014EB8
 FIELD = OBJECT + 0x5C0
+GLOBAL_CB = 0x200160D0
 
 ih = IntelHex(str(HEX))
 mem = {a: ih[a] for a in ih.addresses()}
@@ -52,65 +54,137 @@ lines = [
     "# NDTP callback registration candidate",
     "",
     f"- Firmware: {HEX.name}",
-    f"- Candidate store: 0x{TARGET:08X}",
-    f"- Candidate function region/entry to inspect: 0x{FUNC:08X}",
+    f"- Candidate store: 0x{STORE:08X}",
+    f"- Decoded function entry: 0x{ENTRY:08X}",
     f"- NDTP object candidate: 0x{OBJECT:08X}; callback field candidate: 0x{FIELD:08X}",
+    f"- Global dispatch pointer read at entry: 0x{GLOBAL_CB:08X}",
     "- Static report only; no runtime execution and no HEX modification.",
     "",
-    "## Direct call/jump references to 0x0804E668",
+    "## Direct call/jump references to function entry and nearby data target",
     ""
 ]
-refs = []
-for x in ins:
-    if not x.id:
-        continue
-    for op in x.operands:
-        if op.type == ARM_OP_IMM and (op.imm & ~1) == FUNC:
+for target in (ENTRY, DATA_TARGET):
+    refs = []
+    for x in ins:
+        if not x.id:
+            continue
+        if any(op.type == ARM_OP_IMM and (op.imm & ~1) == target for op in x.operands):
             refs.append(x)
-            break
-if refs:
-    for x in refs:
-        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
-else:
-    lines.append("- no direct immediate references found")
+    lines.append(f"### 0x{target:08X}")
+    if refs:
+        for x in refs:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    else:
+        lines.append("- no direct immediate references found")
 
-lines += ["", "## Disassembly around function and candidate store", ""]
+lines += ["", "## Literal loads and aligned Flash words referring to function entry", ""]
+literal_refs = []
 for x in ins:
-    if FUNC - 0x30 <= x.address <= TARGET + 0x20 and x.id:
-        marker = "  <== candidate store" if x.address == TARGET else ""
-        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}{marker}")
+    if not x.id or not x.mnemonic.lower().startswith("ldr") or len(x.operands) < 2:
+        continue
+    mo = x.operands[1]
+    if mo.type != ARM_OP_MEM or rn(mo.mem.base) not in ("pc", "r15"):
+        continue
+    lit = ((x.address + 4) & ~3) + mo.mem.disp
+    value = word(lit)
+    if value is not None and (value & ~1) == ENTRY:
+        literal_refs.append((x.address, lit, value))
+for a, lit, value in literal_refs:
+    lines.append(f"- LDR at 0x{a:08X}: literal 0x{lit:08X}=0x{value:08X}")
+if not literal_refs:
+    lines.append("- no PC-relative literal load to this entry found")
 
-lines += ["", "## Literal pool words near candidate function", ""]
-for a in range(0x0804E7F0, 0x0804E830, 4):
-    v = word(a)
-    if v is not None:
-        lines.append(f"- 0x{a:08X}: 0x{v:08X}" +
-                     (f" (Thumb target 0x{v & ~1:08X})" if 0x08000000 <= (v & ~1) < 0x09000000 else ""))
+aligned = []
+for a in flash:
+    if a & 3:
+        continue
+    value = word(a)
+    if value is not None and (value & ~1) == ENTRY:
+        aligned.append((a, value))
+for a, value in aligned:
+    lines.append(f"- aligned Flash word 0x{a:08X}=0x{value:08X}")
+if not aligned:
+    lines.append("- no aligned Flash pointer word found")
 
-lines += ["", "## All decoded stores using displacement +0x5C0", ""]
+lines += ["", "## Function entry and callback-store path", ""]
+for x in ins:
+    if ENTRY <= x.address <= 0x0804E7F8 and x.id:
+        mark = "  <== callback store" if x.address == STORE else ""
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}{mark}")
+
+lines += [
+    "",
+    "## Register provenance established at the entry",
+    "",
+    "- 0x0804E714 saves R4-R8/LR.",
+    "- 0x0804E728: MOV R6,R3; 0x0804E72A: MOV R5,R2; 0x0804E72C: MOV R4,R1.",
+    "- Therefore, at 0x0804E7E4, R4 derives from the function's incoming R1 and R5 derives from incoming R2, subject to the intervening instructions shown above.",
+    "- 0x0804E720 loads a dispatch pointer from [0x200160D0]; when nonzero, 0x0804E734 performs MOV PC,R0. The destination is runtime RAM state and is not identified here.",
+    "- The callback candidate path computes R5 from the incoming R2 table pointer and an index, loads [R5+8], then stores that word to [R4+0x5C0].",
+    "- This does not yet prove incoming R1 equals 0x20014EB8; it only proves that the writer's destination is the object pointer passed in R1.",
+    "",
+    "## All decoded stores using displacement +0x5C0",
+    ""
+]
 hits = []
 for x in ins:
     if not x.id:
         continue
-    for op in x.operands:
-        if op.type == ARM_OP_MEM and op.mem.disp == 0x5C0:
-            hits.append(x)
-            break
-if hits:
-    for x in hits:
-        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
-else:
+    if any(op.type == ARM_OP_MEM and op.mem.disp == 0x5C0 and x.mnemonic.lower().startswith(("str", "stm")) for op in x.operands):
+        hits.append(x)
+for x in hits:
+    lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+if not hits:
     lines.append("- none")
+
+lines += ["", "## Materializations and accesses to global dispatch pointer 0x200160D0", ""]
+global_sites = []
+for i, x in enumerate(ins):
+    if not x.id or x.mnemonic.lower() != "movw" or len(x.operands) < 2 or x.operands[0].type != ARM_OP_REG:
+        continue
+    if imm(x) != (GLOBAL_CB & 0xFFFF):
+        continue
+    reg = rn(x.operands[0].reg)
+    mt = None
+    for y in ins[i+1:i+5]:
+        if y.address > x.address + 12:
+            break
+        if y.id and y.mnemonic.lower() == "movt" and y.operands and y.operands[0].type == ARM_OP_REG and rn(y.operands[0].reg) == reg and imm(y) == (GLOBAL_CB >> 16):
+            mt = y
+            break
+    if mt is None:
+        continue
+    uses = []
+    aliases = {reg}
+    for y in ins[i+1:i+100]:
+        if not y.id or y.address - mt.address > 0x100:
+            break
+        ops = y.operands
+        if ops and ops[0].type == ARM_OP_REG and y.mnemonic.lower().startswith("mov") and len(ops) > 1 and ops[1].type == ARM_OP_REG and rn(ops[1].reg) in aliases:
+            aliases.add(rn(ops[0].reg))
+        for op in ops:
+            if op.type == ARM_OP_MEM and rn(op.mem.base) in aliases:
+                uses.append(y)
+                break
+        if y.group(CS_GRP_JUMP) and not y.mnemonic.lower().startswith(("bne", "beq", "bhi", "blo", "bgt", "blt", "bge", "ble", "bpl", "bmi", "bvc", "bvs", "cbz", "cbnz")):
+            break
+    global_sites.append((x.address, mt.address, uses))
+for start, mt, uses in global_sites:
+    lines.append(f"- Base materialized at 0x{start:08X}/0x{mt:08X}")
+    for y in uses:
+        lines.append(f"  - 0x{y.address:08X}: {y.mnemonic} {y.op_str}")
+if not global_sites:
+    lines.append("- no MOVW/MOVT materialization pair found")
 
 lines += [
     "",
-    "## Interpretation",
+    "## Interpretation and next proof",
     "",
-    "- At 0x0804E7E0 the code loads R0 from [R5+8]; at 0x0804E7E4 it stores R0 to [R4+0x5C0].",
-    "- This is a plausible callback-registration operation, but the object identity of R4 and the provenance/content of R5 are not established by this report.",
-    "- The separate store at 0x0804B168 clears [R4+0x5C0]; it is not a registration writer.",
-    "- Next proof required: recover the function entry/callers and R4/R5 dataflow into 0x0804E7E4; then decode the table record addressed by R5.",
+    "- 0x0804E7E4 is a genuine store to [R4+0x5C0] from a callback-like pointer loaded at [R5+8].",
+    "- The function's R4 is the incoming R1; thus the decisive missing evidence is the caller/indirect dispatch context that supplies R1 and R2.",
+    "- The apparent branch target 0x0804E668 is inside a data/literal region in the linear decode; the actual PUSH prologue begins at 0x0804E714. Do not treat 0x0804E668 as the function entry.",
+    "- The global dispatch pointer 0x200160D0 controls an indirect MOV PC,R0; find its writers and runtime target to recover the caller path.",
     "- No firmware bytes are modified."
 ]
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
-print(f"Wrote {OUT}; direct refs={len(refs)}; +0x5C0 sites={len(hits)}")
+print(f"Wrote {OUT}; entry literal refs={len(literal_refs)}; aligned refs={len(aligned)}; +0x5C0 stores={len(hits)}; global refs={len(global_sites)}")
