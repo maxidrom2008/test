@@ -689,3 +689,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Actions run №170 / ID `49589661008`, commit `125e8c549e4629acf66a95ac54b85fa72ba99555`, job `152703217704` запущен; на последней проверке `in_progress`, шаги 1–8 успешны, шаг 9 выполнялся. Artifact ещё не сформирован. После завершения прочитать обновлённый отчёт, особенно список materialization/use для `0x200160D0`.
 - [ ] Найти все writers `0x200160D0`, установить callback/handler target и callers function `0x0804E714`; восстановить R1 (NDTP object?) и R2 (descriptor table), затем декодировать запись `[R5+8]`.
 - **HEX не изменялся.** Run №168 лишь статически подтвердил функцию-кандидат; ни callback target, ни runtime заполнение MSG пока не установлены.
+
+### Caller proof for callback registration and table decoding (2026-12-15)
+
+- [x] Run №170 / ID `49589661008`, commit `125e8c549e4629acf66a95ac54b85fa72ba99555`, job `152703217704` success, 29 steps; artifact `16903887042` downloaded to `/mnt/data/gd32f450-analysis-run170.zip`, extracted `/tmp/fw170`.
+- [x] `ndtp-callback-registration.md` found three direct callers of `0x0804E714`: `0x0804CD48`, `0x0804CE02`, `0x0804CE78`. Their arguments: R1=`R5` (parent context object), R2=`0x0805E1C0`/`0x0805E260`/`0x0805E3B4`, R3=`8`/`10`/`4` respectively.
+- [x] Parent `0x0804CBB0` receives R1=`0x20014EB8` from the tail-call at `0x0802DA5E`, copies it to R5; therefore each call to `0x0804E714` passes R1=`0x20014EB8`, and the callee's `MOV R4,R1` proves `0x0804E7E4` writes callback into the actual NDTP object's field `0x20015478`.
+- [x] The callback descriptor tables are 20-byte records: code indexes with `index*5`, loads `[record+8]`, and stores that pointer to object+0x5C0. Caller R3 counts are 8, 10 and 4 entries. A decoder was added as `trace_ndtp_callback_tables.py` (commit `56f4df3524d5184b05fe5ddbad6144afee2f976e`) and workflow step/artifact `ndtp-callback-tables.md` (commit `8374975beff64ff3a2fdf31b01856a856e33b12d`).
+- [ ] Verify runs №171 / ID `49590806198` and №172 / ID `49590834875`; download latest artifact and decode all +0x08 callback targets for the three tables. Trace those callback functions to see whether they write MSG byte `0x20015496` or only handle other events.
+- **HEX не изменялся.**
