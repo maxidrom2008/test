@@ -175,7 +175,7 @@ if calls:
                      (f"0x{r4:08X}" if r4 is not None else "unknown") +
                      ", R0=" + (f"0x{r0:08X}" if r0 is not None else "unknown"))
         lines.append(f"  - Pointer match in R4: {'YES' if r4 == OBJECT else 'NO/unknown'}")
-        lines.append(f"  - R0 immediately before BL: {'0x2001F128' if r0 == OBJECT else 'not tracked as object'}")
+        lines.append(f"  - R0 immediately before BL: {f'0x{OBJECT:08X}' if r0 == OBJECT else 'not tracked as object'}")
 else:
     lines.append("- Target call-site was not reached from the selected CFG root.")
 
