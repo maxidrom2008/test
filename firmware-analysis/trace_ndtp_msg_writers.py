@@ -63,6 +63,7 @@ if not direct: lines.append("- none")
 
 lines += ["","## Computed effective-address candidates from OBJECT/FIELD materializations",""]
 candidates=set()
+call_candidates=set()
 mat_count=0
 for i,x in enumerate(ins):
     if not x.id or x.mnemonic.lower()!="movw" or len(x.operands)<2 or x.operands[0].type!=ARM_OP_REG: continue
@@ -81,6 +82,13 @@ for i,x in enumerate(ins):
     for y in ins[match+1:min(match+129,len(ins))]:
         if not y.id or y.address-ins[match].address>0x100: break
         m=y.mnemonic.lower()
+        if y.group(CS_GRP_CALL):
+            args=tuple(regs.get(r) for r in ("r0","r1","r2","r3"))
+            if any(isinstance(v,int) and OBJECT <= v < OBJECT+0x1000 for v in args):
+                call_candidates.add((y.address,immop(y),args,x.address))
+            # Also flag a bounded write whose destination/length range crosses MSG.
+            if isinstance(args[0],int) and isinstance(args[1],int) and args[0] <= FIELD < args[0]+max(0,args[1]):
+                call_candidates.add((y.address,immop(y),args,x.address))
         if is_store(y):
             ea=mem_ea(y,regs)
             if ea is not None and ea<=FIELD<ea+4:
@@ -106,6 +114,15 @@ for i,x in enumerate(ins):
 for a,ea,m,op,origin in sorted(candidates):
     lines.append(f"- store 0x{a:08X}: {m} {op}; effective range begins 0x{ea:08X}; pointer materialized at 0x{origin:08X}")
 if not candidates: lines.append("- No computed store overlapping 0x20015496 found in local traces.")
+lines += ["", "## Calls receiving NDTP object/interior pointers", ""]
+for a,target,args,origin in sorted(call_candidates):
+    def describe(v):
+        if isinstance(v,int) and OBJECT <= v < OBJECT+0x1000:
+            return f"object+0x{v-OBJECT:X} (0x{v:08X})"
+        return str(v)
+    target_text = f"0x{target:08X}" if target is not None else "indirect"
+    lines.append(f"- 0x{a:08X} -> {target_text}; R0-R3=" + ", ".join(describe(v) for v in args) + f"; object materialized at 0x{origin:08X}")
+if not call_candidates: lines.append("- none in local materialization traces.")
 
 lines += ["","## Literal loads containing OBJECT/FIELD",""]
 literal_hits=[]
