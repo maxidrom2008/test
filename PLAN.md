@@ -609,7 +609,7 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `0x0804AF90` принимает base в R0 (caller `0x0804CCA0`), вызывает `0x08020F0A` и `0x08020F4E`, затем пишет только byte `[object+0x65]=0x3D`; callback slot и MSG не затрагивает.
 - [x] Добавлен `trace_ndtp_slot_callback.py` (commit `c2330307d836a3647de466e67e4185afb2e94fde`): ищет direct stores и локальные computed stores в callback slot addresses `0x20014EC0`, `0x20014ECC`, `0x20014ED8`, а также access к `[object+0x60]`/`[object+0x64]`.
 - [x] Workflow добавлен шаг `Trace NDTP slot callback registration` и artifact `ndtp-slot-callback-trace.md` (commit `6d20a388b0125d7d696fb78fbabe6118abcca30a`).
-- [ ] Проверить новый run после commit `6d20a388...`: получить `ndtp-slot-callback-trace.md`; определить все writes в callback slots и slot pointer; если локальный scan не найдёт writer, расширить на memory-state/interprocedural propagation для store `[object+0x60]` → load `[object+0x60]` → callback `[slot+8]`.
+- [x] Run после workflow commit `6d20a388...` завершён; результаты callback slot scan записаны в следующем подразделе.
 - **HEX не изменялся.**
 
 ### Результат поиска slot callback writers (2026-12-15)
