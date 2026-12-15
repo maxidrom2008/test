@@ -599,7 +599,7 @@ Workflow запускается при изменениях в `firmware-analysi
 
 - [x] Выявлены ещё два setup-callee, которые не попали в direct caller scan из-за того, что base удерживается в callee-saved R5: в `0x0804CBB0` после `MOV R5,R1` выполняется `MOV R0,R5; BL 0x0804AFC0`; в state block `0x0804CCA0` — `MOV R0,R5; BL 0x0804AF90`. Оба потенциально участвуют в регистрации/инициализации slot callback.
 - [x] `trace_ndtp_candidate_callees.py` расширен на `0x0804AFC0` и `0x0804AF90`; commit `51a03dcf84963311850126e04abaffa210ad20b0`.
-- [ ] Проверить run №155 / ID `49584673766`, получить disassembly обоих setup-callees и найти stores в callback slot addresses `0x20014EC0`, `0x20014ECC`, `0x20014ED8` либо вычисляемые `[slot+8]`. Затем восстановить callback target и проверить writer `0x20015496`.
+- [x] Run №155 завершён и setup-callees изучены; дальнейшая задача по callback slot writers перенесена в секцию «Анализ setup-callees и поиск callback slot writers» ниже.
 - **HEX не изменялся.**
 
 ### Анализ setup-callees и поиск callback slot writers (2026-12-15)
