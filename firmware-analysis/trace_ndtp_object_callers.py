@@ -48,7 +48,8 @@ lines = [
     "through memory are not resolved.",
     "",
 ]
-found = set()\ntail_found = set()
+found = set()
+tail_found = set()
 
 for i, inst in enumerate(ins):
     if (not inst.id or inst.mnemonic.lower() != "movw" or
