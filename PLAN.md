@@ -1169,3 +1169,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - `0x08032FD0` — generic dispatcher: сохраняет текущий descriptor pointer в `0x2000000C`, сбрасывает state fields `0x2001F128+0x2C/+0x2E`, копирует callback list из descriptor `[r0+0x18]` в `0x20002C80[]`, затем вызывает `[r0+0x14]` при ненулевом значении. Это связывает selector callbacks с дальнейшим event processing.
 - Итого: при нормальных event handlers selector получает коды 2/7/9/14/21/25 и writer `0x0803F04C` их сохраняет в MSG; special values 30/31 сознательно отсекаются условием `<=28`. Пустой MSG соответствует отсутствию valid event code либо одному из sentinel/zero paths; точный runtime selector ещё неизвестен.
 - Следующий шаг: восстановить owners/registration для callback descriptor family `0x0805C624` и thunk `0x08053224`; проследить writers `0x20002C51` до конкретных event inputs и выяснить, какой path доминирует перед `0x0803F018`. HEX не изменялся.
+
+
+## Уточнение owner path для callback 0x08053224 (2026-12-15)
+
+- Generic object processor `0x0805315C` loads runtime object pointer from global `0x200148B4`; callback invocation at `0x080531DE/0x080531E0` loads `[object+0x5C]` and BLX, then on zero result may call `[object+0x60]`.
+- Constructor `0x08051FD6` allocates 0x64-byte object, stores pointer in `0x200148B4`, and writes R1/R2 into object fields +0x5C/+0x60 via `STM [object+0x58],{R0,R6,R8}`. Its two statically found callers pass different callbacks: `0x0804A17E` passes R1=`0x0804FD5D`, R2=0; tail caller `0x08059048` passes R1=`0x0802CAE1`, R2=`0x08040D27`. Neither known call installs `0x08053224`.
+- `0x08053224` body itself does read `0x20002C51`, write `0x20014960`, and dispatch descriptor `0x0805C304`; pointer `0x08053225` occurs in descriptor family `0x0805C624..0x0805C720`. However, these facts do **not** prove that it is installed in `[0x200148B4-object+0x5C]`; constructor callers above show otherwise for the two known initialization paths. Its actual owner/indirect invocation path remains unresolved.
+- Therefore treat `0x08053224` as a confirmed selector producer but not yet as the active callback of global object `0x200148B4`. Next: trace the table/descriptor family containing `0x08053225`, locate its consumer/constructor, and resolve whether it is active in the NDTP message path. HEX unchanged.
