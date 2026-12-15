@@ -281,6 +281,39 @@ for value in (0x08053225, 0x0805C624, 0x0805C7B8, 0x0804FD5D, 0x08043711, 0x0804
                 hits.append(addr)
     lines.append(f"- 0x{value:08X}: " + (", ".join(f"0x{x:08X}" for x in hits) if hits else "no aligned/raw occurrence"))
 
+
+lines += ["", "## R4 provenance at NDTP callsite 0x0804E2F0 (static CFG audit)", ""]
+lines.append("Function entry 0x0804D190 is directly called from 0x0804D0CE. At entry, R4 is initialized from incoming R1. The caller context shows R1 is copied from R5, and the 0x0804CBB0 entry initially copies incoming R1 to R5; its direct caller at 0x0802DA5E loads R1=0x20014EB8. This is only the entry value: it must not be assumed to persist through the state machine.")
+lines.append("")
+lines.append("### Instructions in 0x0804D190..0x0804E350 that write R4")
+for x in ins:
+    if not (0x0804D190 <= x.address < 0x0804E350) or not x.id:
+        continue
+    writes_r4 = False
+    if x.operands and x.operands[0].type == 1 and x.reg_name(x.operands[0].reg) == "r4":
+        writes_r4 = x.mnemonic not in ("cmp", "cmn", "tst", "teq")
+    if x.mnemonic.startswith("pop") and "r4" in x.op_str:
+        writes_r4 = True
+    if writes_r4:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines.append("")
+for target in (0x0804DF02, 0x0804E030, 0x0804E062, 0x0804E274, 0x0804E2B6, 0x0804E2EE):
+    sources = []
+    for x in ins:
+        if not x.id or not (x.group(CS_GRP_JUMP) or x.group(CS_GRP_CALL)):
+            continue
+        for op in x.operands:
+            if op.type == ARM_OP_IMM and (op.imm & ~1) == target:
+                sources.append(x.address)
+    lines.append(f"### Direct control-flow references to 0x{target:08X}")
+    lines.append(", ".join(f"0x{a:08X}" for a in sources) if sources else "No direct branch/call reference found (fallthrough or indirect entry possible).")
+    lines.append("")
+lines.append("### R4 value setup around 0x0804DF02..0x0804E2F0")
+for x in ins:
+    if 0x0804DF02 <= x.address < 0x0804E2F4:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines.append("")
+
 lines += [
     "",
     "## Interpretation limits and next proof required",
