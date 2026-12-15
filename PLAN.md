@@ -1009,3 +1009,16 @@ Workflow запускается при изменениях в `firmware-analysi
 - `ndtp-object-callbacks.md`: подтверждены записи только в global callback field `0x20014668` из четырёх мест; object callback field `0x20015478` загружается/вызывается в `0x0804B084/0x0804B08C`, но локальная трасса не нашла его store.
 - Вывод: run195 расширил отрицательные результаты, но не установил источник MSG. Это всё ещё статический локальный анализ; generic memcpy/memset, descriptor copy, DMA и aliases не исключены. Следующий шаг — анализ функций/путей, передающих NDTP object или interior pointers (в частности `0x0802C56A`, `0x08033F70`, `0x0804F454`, `0x0804664A`, `0x08051CD0`) и generic memory-copy/set helpers; затем отдельно проверить descriptor/transport path.
 - Firmware HEX не изменялся.
+
+
+## Уточнение по object-argument callees после run №195
+
+- Проверены тела нескольких кандидатов из `ndtp-object-callers.md`:
+  - `0x0802C56A`: только `movs r1,#0; strh r1,[r0]; bx lr`; вызывается с destination object+0x1B8, обнуляет только halfword по этому адресу.
+  - `0x08033F70`: аналогично обнуляет halfword по переданному object+0x1B8; MSG +0x5DE не затрагивает.
+  - `0x0804F454`: при R0=NDTP object записывает -1 в +0x604, +0x62C, +0x654; диапазон не включает MSG +0x5DE.
+  - `0x08051CD0`: тело использует локальный стек и helper `0x0802BD44`, переданный R0 не используется в декодированном теле.
+  - `0x0804664A`: callsite `0x080496AC` не передаёт NDTP object в R0 (объект находится в R1); тело работает с R0 и далее с ним, поэтому этот seeded call не является записью в NDTP object.
+- `0x08020F0A` — byte/halfword/word zero-fill helper (memset-подобная функция). `0x0804AF90` вызывает его с R0=NDTP object и длиной `0x679`, что подтверждает полную очистку NDTP object при этом пути и начальное MSG=0.
+- `0x0804AFC0` — не найденный writer MSG: на входе R5=указатель входного потока (R1), R4=другой owner/context (R0); поток читается через `0x08047238`, а локальные stores идут через R4. Его нельзя трактовать как direct NDTP object writer только потому, что один caller передаёт NDTP pointer в R1.
+- Следующая цель анализа: проследить callback, вызываемый из `0x0804B08C` через object+0x5C0, включая все возможные callback targets и их memory effects; отдельно разобрать global dispatch pointer `0x200160D0` и его runtime state targets. Это наиболее вероятные оставшиеся непрямые пути, не исключённые локальным сканом MSG.
