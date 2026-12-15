@@ -186,7 +186,15 @@
 - [x] В slot trace добавлены `0x0804CBB0` и `0x0804AFC0`; лимит CFG увеличен до 1000 инструкций для `0x0804D190` и `0x08048D34`.
 - [x] Commit: `a607bd03d56ec77f4a8b3bc9d543128d8fffb4ec` (`Follow Thumb TBH/TBB switch cases in slot initialization trace`).
 - [x] Actions run №185 / ID `49599672413` запущен на этом commit; последняя проверка `in_progress`, artifact пока отсутствует.
-- [ ] После завершения run №185 изучить все TBH case targets функции `0x08048D34`, а также slot stores в `0x0804CBB0/0x0804AFC0`; определить реальные callback pointers в `[0x20014EC0]`, `[0x20014ECC]`, `[0x20014ED8]` и проследить callback, если установлен.
+- [x] Run №185 завершился `success`; TBH cases и object-slot stores проверены. Прямых writers для callback slots в этих функциях не найдено; следующий этап — interprocedural pointer/bulk-copy provenance по всем 51 материализациям объекта.
+
+### Результаты TBH-aware slot CFG run №185 (2026-12-15)
+
+- [x] Run №185 / ID `49599672413` завершился `success`; job ID `152739196078`, все шаги успешны. Artifact ID `16908099975`, SHA-256 `8aa28d4f1682214160ba0b786fff1c65928a6d436f324585717f36525232d89f`, распакован в `/tmp/fw185`; отчёт `ndtp-callback-registration.md` и `ndtp-slot-callback-trace.md` изучены.
+- [x] TBH/TBB traversal корректно прошёл 32 cases в `0x08048D34` (table `0x08048DB4`) и ещё 10 cases в `0x080498B2`; в owner state-machine `0x0804D190` прошёл 8 cases в `0x0804D3C4` и 6 cases в `0x0804E410`.
+- [x] После полного CFG traversal `0x0804D190` (947 инструкций) и `0x08048D34` (971 инструкция), а также анализа `0x0804CBB0`, `0x0804AFC0`, `0x080539C4`, `0x0804B36C`, не найдены прямые word stores в slot callback fields `object+0x08/+0x14/+0x20`. В `0x0804D190` подтверждены только writes `[object+0x60]` и `[object+0x64]` (slot cursor/state). Stores `STRH [R1,#8]` в `0x0804E4A2/0x0804E4CE` относятся к отдельному base `0x2001F128`, не к NDTP object.
+- [x] `ndtp-slot-callback-trace.md` по-прежнему находит только callback load `[slot+8]` в `0x08043734` и indirect call `0x0804373A`; локальный symbolic scan не находит ни одного writer для `[0x20014EC0]`, `[0x20014ECC]`, `[0x20014ED8]`. Это не исключает initialization через copy/descriptor/indirect setter в других call paths.
+- [ ] Следующий шаг: расширить pointer provenance по всем 51 материализациям `0x20014EB8` из `ndtp-msg-object-trace.md`; для каждой reachable функции найти calls, где R0-R3 содержат object или interior pointer, особенно generic copy/setter/descriptor helpers. Проверить копирования в диапазон `object+0x5DE` и поля slot callback; затем отследить любые callback targets, которые всё же загружаются из RAM.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
