@@ -577,5 +577,10 @@ Workflow запускается при изменениях в `firmware-analysi
 
 - [x] Caller scanner дополнительно ограничен: commit `f6e31b887c6fde1c1b23b88989511b7cf47d915c` — следует только fall-through после conditional branches и останавливается на unconditional jumps/returns, чтобы не переносить состояние регистра через чужие basic blocks. Этот run всё ещё использовал ошибочный low-halfword matcher и его pointer candidates невалидны.
 - [x] Исправлен сам matcher: теперь ищет `MOVW #0x4EB8` + `MOVT #0x2001`, а не `#0xF128`; commit `c2f0b7921e4b0bab3b5e36f2a8892608ec836e12`.
-- [ ] Проверить новый run, запущенный commit `c2f0b792...`; только его `ndtp-object-callers.md` использовать как список кандидатов. Затем проверить каждый релевантный callsite по CFG.
+- [x] Run №146 / ID `49582501809` (commit `f6e31b88...`) завершился `success`, но содержал тот же неверный low-halfword matcher; его pointer candidates не использовать.
+- [x] Run №147 / ID `49582593984`, commit `c2f0b7921e4b0bab3b5e36f2a8892608ec836e12`, job `152677807924` завершился `success`; artifact `16900536608` скачан в `/mnt/data/gd32f450-analysis-run147.zip`, распакован в `/tmp/fw147`.
+- [x] Корректный scan нашёл 7 direct BL candidates: `0x0802C5B6→0x0802C56A` (base в R1); `0x08033FB2→0x08033F70` (R1); `0x0803599A→0x08033F70` и `0x080359F4→0x08033F70` (R2); `0x080418A6→0x0804F454` (R0); `0x080496AC→0x0804664A` (R1); `0x08050F60→0x08051CD0` (R0). Это candidates из local fall-through scan, ещё не полный CFG proof.
+- [x] `0x08033F70` декодирован как `MOVS R1,#0; STRH R1,[R0]; BX LR`; callsites `0x08033FB2/0x0803599A/0x080359F4` передают в R0 не MSG field, а другие адреса (в частности base+0x1B8/индексируемые элементы). Этот callee не является writer-ом `0x20015496`.
+- [ ] Проверить оставшиеся callees `0x0802C56A`, `0x0804F454`, `0x0804664A`, `0x08051CD0`: восстановить границы функций, их реальные callers и все writes/copy paths. Приоритет — `0x08051CD0` (получает base в R0) и `0x0804F454` (получает base в R0), затем функции с base в R1.
+
 - **HEX не изменялся.** Новые изменения только в Python static-analysis scripts и GitHub Actions workflow.
