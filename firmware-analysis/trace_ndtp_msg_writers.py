@@ -64,7 +64,7 @@ if not direct: lines.append("- none")
 lines += ["","## Computed effective-address candidates from OBJECT/FIELD materializations",""]
 candidates=set()
 slot_candidates=set()
-TRACKED_OFFSETS=(0x8,0x14,0x20,0x60,0x64,0x5C0)
+TRACKED_OFFSETS=(0x8,0x10,0x14,0x1C,0x20,0x28,0x60,0x64,0x5C0,0x5DE,0x5E0,0x5E4,0x5E8,0x5EC,0x5F6,0x5F8)
 call_candidates=set()
 mat_count=0
 for i,x in enumerate(ins):
@@ -169,6 +169,28 @@ def scan_seed(start, initial, label, max_count=240):
             break
 
 seed_functions = {
+    0x0804D200: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D27E: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D426: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D472: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D4AC: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D4F2: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D524: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D562: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D57E: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D5A2: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D5DA: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D5FE: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D61A: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D650: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D678: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D692: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D6B8: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D6DA: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D6FE: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D70A: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D730: ({"r4":OBJECT}, "global state target R4=OBJECT"),
+    0x0804D75A: ({"r4":OBJECT}, "global state target R4=OBJECT"),
     0x0804D190: ({"r1":OBJECT}, "owner state machine R1=OBJECT"),
     0x08048D34: ({"r1":OBJECT}, "state machine R1=OBJECT"),
     0x0804CBB0: ({"r1":OBJECT,"r0":0x20015598}, "object constructor R1=OBJECT"),
@@ -179,6 +201,17 @@ seed_functions = {
     0x0804B36C: ({"r0":OBJECT}, "object state initializer R0=OBJECT"),
     0x0804E714: ({"r1":OBJECT}, "callback table registrar R1=OBJECT"),
     0x08043710: ({"r0":OBJECT}, "NDTP task handler R0=OBJECT"),
+    0x080332B0: ({"r1":OBJECT}, "NDTP state helper R1=OBJECT"),
+    0x080432E4: ({"r0":OBJECT}, "NDTP state callback R0=OBJECT"),
+    0x0804A7AA: ({"r0":OBJECT}, "NDTP state selector R0=OBJECT"),
+    0x0803DF0E: ({"r0":OBJECT}, "task callback R0=OBJECT"),
+    0x0803DE8E: ({"r0":OBJECT}, "task callback R0=OBJECT"),
+    0x0803DEC8: ({"r0":OBJECT}, "task callback R0=OBJECT"),
+    0x08036588: ({"r0":OBJECT}, "task callback R0=OBJECT"),
+    0x0804AC34: ({"r0":OBJECT}, "object callback R0=OBJECT"),
+    0x0804AEFC: ({"r0":OBJECT}, "object callback R0=OBJECT"),
+    0x0804AF54: ({"r0":OBJECT}, "object callback R0=OBJECT"),
+    0x0804AF72: ({"r0":OBJECT}, "object callback R0=OBJECT"),
     0x08034004: ({"r0":OBJECT}, "NDTP builder R0=OBJECT"),
 }
 for start, (initial,label) in seed_functions.items():
