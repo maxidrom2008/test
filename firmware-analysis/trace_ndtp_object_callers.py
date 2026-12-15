@@ -48,7 +48,7 @@ lines = [
     "through memory are not resolved.",
     "",
 ]
-found = set()
+found = set()\ntail_found = set()
 
 for i, inst in enumerate(ins):
     if (not inst.id or inst.mnemonic.lower() != "movw" or
@@ -133,12 +133,30 @@ for i, inst in enumerate(ins):
             conditional = (m.startswith(("cbz", "cbnz")) or
                            y.cc not in (ARM_CC_AL, ARM_CC_INVALID))
             if not conditional:
+                # A direct unconditional branch may be a tail-call. Record it
+                # as a candidate when the verified object pointer is in R0-R3.
+                args = [regs.get(regids.get(f"r{k}", -1)) for k in range(4)]
+                if 0x20014EB8 in args:
+                    target = imm(y)
+                    key = (y.address, target, tuple(args))
+                    if key not in tail_found:
+                        tail_found.add(key)
+                        lines.append(
+                            f"## Tail branch 0x{y.address:08X} -> " +
+                            (f"0x{target & ~1:08X}" if target is not None else "indirect")
+                        )
+                        lines.append("- Candidate tail-call args R0-R3 = " +
+                                     ", ".join("—" if value is None else f"0x{value:08X}" for value in args))
+                        for z in ins[max(0, match - 2):ins.index(y) + 1]:
+                            if inst.address <= z.address <= y.address:
+                                lines.append(f"- 0x{z.address:08X}: {z.mnemonic} {z.op_str}")
+                        lines.append("")
                 break
 
 lines += [
     "## Summary",
     "",
-    f"- Direct calls identified with the object pointer in R0-R3: {len(found)}.",
+    f"- Direct calls identified with the object pointer in R0-R3: {len(found)}.",\n    f"- Candidate unconditional tail branches with the object pointer in R0-R3: {len(tail_found)}.",
     "- Callee-saved R4-R11 are retained across BL per AAPCS; caller-saved registers are cleared.",
     "- This is still a linear candidate scan, not a control-flow proof; inspect call-site CFG before treating a candidate as reachable.",
     "- Stored pointers, indirect calls, and bulk-copy descriptors require separate tracing.",
