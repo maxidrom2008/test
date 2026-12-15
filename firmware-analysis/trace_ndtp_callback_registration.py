@@ -389,6 +389,41 @@ for fn in (0x0804D190, 0x080539C4, 0x08048D34, 0x0804B36C, 0x0804CBB0, 0x0804AFC
     lines.append("Entry instructions:")
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in body[:36]])
 
+lines += ["", "## Dynamic state labels stored in global dispatch pointer 0x200160D0", ""]
+state_targets = set()
+for a in range(0x0804DF74, 0x0804E030, 4):
+    v = word(a)
+    target = v & ~1
+    if 0x0804D000 <= target < 0x0804E600:
+        state_targets.add(target)
+lines.append(f"Literal-pool state targets found: {len(state_targets)}")
+for target in sorted(state_targets):
+    body = walk_cfg(target, limit=360)
+    calls = []
+    object_stores = []
+    indirect = []
+    for x in body:
+        if x.group(CS_GRP_CALL):
+            calls.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        if x.mnemonic.lower().startswith(("str","stm")):
+            for op in x.operands:
+                if op.type == ARM_OP_MEM and op.mem.base and md.reg_name(op.mem.base) == "r4":
+                    if op.mem.disp in (0x5DE,0x5BA,0x5BC,0x5C0,0x60,0x64):
+                        object_stores.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        if x.mnemonic.lower() in ("mov","mov.w") and x.op_str.startswith("pc,"):
+            indirect.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        if x.mnemonic.lower() in ("bx","blx") and x.op_str not in ("lr",):
+            indirect.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append(f"### State target 0x{target:08X}; CFG instructions={len(body)}")
+    lines.append("Stores through R4=OBJECT to tracked fields:")
+    lines.extend([f"- {s}" for s in object_stores] or ["- none"])
+    lines.append("Calls:")
+    lines.extend([f"- {s}" for s in calls] or ["- none"])
+    lines.append("Indirect control transfers:")
+    lines.extend([f"- {s}" for s in indirect] or ["- none"])
+    lines.append("Entry instructions:")
+    lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in body[:12]])
+
 lines += ["", "## Secondary callback dispatch table 0x0805ED4C (53 entries, stride 0x0C)", ""]
 SECONDARY_TABLE = 0x0805ED4C
 SECONDARY_COUNT = 53
