@@ -244,6 +244,13 @@
 - [x] Ключевой state path `0x0804D6FE/0x0804D70A/0x0804D730/0x0804D75A` сходится на общей последовательности `0x0804DAE2..0x0804E330`; в ней вызываются `0x0804B36C`, `0x0804E800`, `0x08039F84`, `0x08039F9E`, `0x08020FF8`, `0x08020C90`, и далее NDTP task handler `0x08043710` в `0x0804E2F0`. Значит, state machine действительно приводит к builder path, но сам state-label code MSG не записывает.
 - [x] Другие state labels вызывают `0x080432E4` (`0x0804D224`, `0x0804D3F4`), `0x0804A7AA` (`0x0804DD1A`, `0x0804DD34`), `0x0804ACAE`, `0x08042416`, `0x08051FB4`, `0x080368A8`, `0x0802DB0A`. Эти helper-ы остаются кандидатами на косвенный side effect.
 - [ ] Следующий шаг: разобрать helper functions `0x080432E4`, `0x0804A7AA`, `0x0804ACAE`, `0x08042416`, `0x08055CD2`, `0x08051FB4`, а также `0x08039F84/0x08039F9E`; проверить их stores в NDTP object и дальнейшие calls. Сопоставить activation conditions state labels с моментом вызова builder.
+
+### Следующий инструментальный шаг: state-machine helper side effects (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` дополнен CFG traces (до 240 инструкций) для helpers, вызываемых dynamic state labels: `0x080432E4`, `0x0804A7AA`, `0x0804ACAE`, `0x08042416`, `0x08055CD2`, `0x08051FB4`, `0x08039F84`, `0x08039F9E`, `0x080368A8`, `0x0802DB0A`. Отчёт включает stores с displacement >= `0x500`, direct calls и первые инструкции.
+- [x] Commit: `18a7107e2600135c102701906fcc4c3d2ea39d18` (`Trace state-machine helper side effects for NDTP MSG`).
+- [x] Actions run №189 / ID `49604520276` создан на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №189 проверить helper bodies на writes в object+5DE и вызовы других setters/copy routines. Приоритет — `0x080432E4`, `0x0804A7AA`, `0x0804ACAE`, `0x08055CD2`.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
