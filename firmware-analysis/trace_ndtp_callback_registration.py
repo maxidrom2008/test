@@ -571,13 +571,17 @@ for start, mt, y in global_writers:
 
 # Inspect the actual slot payload addresses consumed by NDTP task handler.
 lines += ["", "## Focused NDTP task-slot payload trace", ""]
-for center in (0x0804E2C2, 0x0804E3A0, 0x0804E4A2, 0x0804E4CE, 0x08043710, 0x08043734, 0x0804373A):
+for center in (0x0804E2C2, 0x0804E3A0, 0x0804E4A2, 0x0804E4CE, 0x08043710, 0x08043734, 0x0804373A, 0x0804380A, 0x08043814, 0x08043826, 0x0804383C, 0x08043840, 0x08043860, 0x0804386E, 0x080438E8):
     idx = next((i for i, z in enumerate(ins) if z.address == center), None)
     if idx is None:
         continue
     lines.append(f"### Instruction window around 0x{center:08X}")
     for z in ins[max(0, idx-10):min(len(ins), idx+18)]:
         lines.append(f"- 0x{z.address:08X}: {z.mnemonic} {z.op_str}")
+
+for sw, targets in switch_tables.get(0x08043710, {}).items():
+    lines.append(f"### NDTP task handler switch at 0x{sw:08X}: {len(targets)} case targets")
+    lines.extend([f"- case {n}: 0x{t:08X}" for n, t in enumerate(targets)])
 
 for fn in (0x0804D190, 0x08043710):
     body = walk_cfg(fn, limit=1200 if fn == 0x0804D190 else 240)
