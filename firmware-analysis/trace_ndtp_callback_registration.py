@@ -295,6 +295,23 @@ def walk_cfg(entry, limit=120):
             pc = nxt
     return sorted(body, key=lambda x: x.address)
 
+lines += ["", "## Callback target installed by command handler 0x08053A88", ""]
+lines.append("- 0x08053AA8 stores Thumb pointer 0x08053AB1 into [object+0x5C0]; the callback entry is 0x08053AB0.")
+cb_body = walk_cfg(0x08053AB0)
+for x in cb_body:
+    lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines.append("Stores with displacement >= 0x500:")
+cb_stores = []
+for x in cb_body:
+    if x.mnemonic.lower().startswith(("str","stm")):
+        for op in x.operands:
+            if op.type == ARM_OP_MEM and op.mem.disp >= 0x500:
+                cb_stores.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines.extend([f"- {s}" for s in cb_stores] or ["- none"])
+lines.append("Direct/indirect calls:")
+cb_calls = [f"0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in cb_body if x.group(CS_GRP_CALL)]
+lines.extend([f"- {s}" for s in cb_calls] or ["- none"])
+
 lines += ["", "## Command handler CFG summaries", ""]
 for entry, indices in sorted(cmd_targets.items()):
     body = walk_cfg(entry)
