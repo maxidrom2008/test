@@ -446,7 +446,7 @@ for helper_target in (0x080432E4, 0x0804A7AA, 0x0804ACAE, 0x08042416, 0x08055CD2
 
 lines += ["", "## Direct caller contexts for indexed object writer 0x08055CD2 and helper 0x08055A5C", ""]
 for i, x in enumerate(ins):
-    target = immop(x) if x.group(CS_GRP_CALL) else None
+    target = next((op.imm & 0xFFFFFFFF for op in x.operands if op.type == ARM_OP_IMM), None) if x.group(CS_GRP_CALL) else None
     if target in (0x08055CD2, 0x08055A5C):
         lines.append(f"### Caller 0x{x.address:08X} -> 0x{target:08X}")
         for y in ins[max(0,i-24):min(len(ins),i+8)]:
