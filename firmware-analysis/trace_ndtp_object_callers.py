@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Find direct calls where a materialized 0x2001F128 object pointer reaches R0-R3."""
+"""Find direct calls where a materialized 0x20014EB8 object pointer reaches R0-R3."""
 from pathlib import Path
 from intelhex import IntelHex
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL
@@ -38,7 +38,7 @@ def imm(inst):
 
 
 lines = [
-    "# Calls receiving NDTP object pointer 0x2001F128",
+    "# Calls receiving NDTP object pointer 0x20014EB8",
     "",
     "Static heuristic: tracks MOVW/MOVT and MOV register copies in all ARM registers, "
     "including callee-saved R4-R11, across direct calls (caller-saved registers are "
@@ -70,7 +70,7 @@ for i, inst in enumerate(ins):
     if match is None:
         continue
 
-    regs = {dest_reg: 0x2001F128}
+    regs = {dest_reg: 0x20014EB8}
     for y in ins[match + 1:min(match + 513, len(ins))]:
         if y.address - ins[match].address > 0x800 or not y.id:
             break
@@ -97,7 +97,7 @@ for i, inst in enumerate(ins):
 
         if y.group(CS_GRP_CALL):
             args = [regs.get(regids.get(f"r{k}", -1)) for k in range(4)]
-            if 0x2001F128 in args:
+            if 0x20014EB8 in args:
                 target = imm(y)
                 key = (y.address, target, tuple(args))
                 if key not in found:
@@ -114,7 +114,7 @@ for i, inst in enumerate(ins):
                     lines.append(f"- Pointer-bearing registers at call: " +
                                  ", ".join(f"{md.reg_name(reg)}=0x{value:08X}"
                                            for reg, value in sorted(regs.items())
-                                           if value == 0x2001F128))
+                                           if value == 0x20014EB8))
                     for z in ins[max(0, match - 2):ins.index(y) + 1]:
                         if inst.address <= z.address <= y.address:
                             lines.append(f"- 0x{z.address:08X}: {z.mnemonic} {z.op_str}")
