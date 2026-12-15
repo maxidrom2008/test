@@ -1045,3 +1045,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - Script commit: `40be3933a72ed2c7d728ab32da32bebae55d8075`. Actions run №196 / ID `49627579359` queued at commit; дождаться artifact и разобрать окна/CFG прежде чем делать вывод о payload writer.
 - Следующий шаг после run №196: восстановить R1 в `0x0804E4A2/0x0804E4CE`, сопоставить destination с `0x20014EC0/0x20014ECC/0x20014ED8` и их `+8` callback words, затем проследить callback targets из этих words до memory effects по NDTP object+0x5DE.
 - HEX не изменялся.
+
+
+## Корректировка аргументов parser 0x0804AFC0
+
+- Уточнена прежняя формулировка о `0x0804AFC0`: caller `0x0804CBB0` передаёт `R0=R5=0x20014EB8` и `R1=0x20000078`; пролог `0x0804AFC0` копирует R0 в R4 (NDTP object), R1 в R5 (input stream). Следовательно, это действительно функция, работающая с NDTP object, а не с отдельным owner object.
+- Её stores по CFG: object+0x66 (входные данные), +0x130, +0x170, +0x174, +0x1AC, +0x6A8, +0x6B0; она вызывает object callback `[object+0x5C0]` в `0x0804B08C` при обработке CR/LF и очищает callback field в `0x0804B168` на ветке возврата 1.
+- В просмотренном CFG нет store в object+0x5DE; direct +0x5DE store по-прежнему только отдельный event-handler object `0x2001DF58`. Прежнюю запись, будто R4 у `0x0804AFC0` — другой owner/context, считать исправленной.
+- Следующий объектный callback путь `0x0804B08C` зависит от `object+0x5C0`; известные targets из descriptor tables (`0x0804AC34`, `0x0804AEFC`, `0x0804AF54`, `0x0804AF72`) не пишут MSG в проверенных телах. Отдельно остаётся task callback из `[slot+8]` в `0x08043734/0x0804373A`.
