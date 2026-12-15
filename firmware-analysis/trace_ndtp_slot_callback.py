@@ -16,6 +16,7 @@ SEEDS={
     0x0804AF90: {"r0":("const",OBJECT)},
     0x0804F454: {"r0":("const",OBJECT)},
     0x0804E2C2: {"r4":("const",OBJECT)},
+    0x08043710: {"r0":("const",OBJECT)},
     0x0804D190: {"r1":("const",OBJECT)},
 }
 MEMORY_SEEDS={0x08043710:{OBJECT+0x60:("slot",0)}}
