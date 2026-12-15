@@ -456,3 +456,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Для объекта `0x2001F128` найдено множество прямых materializations и ссылок в коде; это большой глобальный объект/контекст, а не случайная локальная структура. Прямого aligned raw Flash pointer на базу/поле не найдено.
 - [ ] Следующий шаг: межпроцедурный поиск функций, которым передают `0x2001F128` (R0-R3), и анализ bulk-copy/initializer/callback paths; затем проверить, не заполняется ли поле через generic structure copy или вычисляемый указатель. Нужен также runtime dump, если статическая трассировка не выявит setter.
 - **HEX не изменялся.** Run artifact включает отдельный `*_FIXED.hex` от прежнего NAVSCR-патча; он не исправляет MSG.
+
+
+### Следующий проход — функции, получающие указатель NDTP-объекта
+
+- [x] Добавлен `firmware-analysis/trace_ndtp_object_callers.py`: локально отслеживает materialization `0x2001F128` через MOVW/MOVT и MOV, затем ищет прямые BL, где указатель находится в R0-R3; линейный проход останавливается на ветвлениях и вызовах.
+- [x] Workflow включает этот анализ и artifact `ndtp-object-callers.md`.
+- Скрипт commit: `a0c4f18067bf65fbf18a0d57d281f19a21e2b452`; исправление остановки на branch commit: `497a9b54fc0b96c0ce657274225faa0dfc9bb17b`; workflow commit: `90d7e6ac029db346db012b1037ed89cad3e93c45`.
+- [ ] Проверить новый Actions run и список callee-функций, получающих object pointer; приоритет — setter/initializer, memcpy/memset и task/callback registrations.
+- Ограничение: это локальная эвристика, не полноценный interprocedural dataflow; indirect calls и pointer storage требуют отдельного анализа.
