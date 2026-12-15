@@ -568,5 +568,28 @@ for start, mt, y in global_writers:
     for z in ins[max(0, idx-12):min(len(ins), idx+7)]:
         lines.append(f"- 0x{z.address:08X}: {z.mnemonic} {z.op_str}")
 
+
+# Inspect the actual slot payload addresses consumed by NDTP task handler.
+lines += ["", "## Focused NDTP task-slot payload trace", ""]
+for center in (0x0804E2C2, 0x0804E3A0, 0x0804E4A2, 0x0804E4CE, 0x08043710, 0x08043734, 0x0804373A):
+    idx = next((i for i, z in enumerate(ins) if z.address == center), None)
+    if idx is None:
+        continue
+    lines.append(f"### Instruction window around 0x{center:08X}")
+    for z in ins[max(0, idx-10):min(len(ins), idx+18)]:
+        lines.append(f"- 0x{z.address:08X}: {z.mnemonic} {z.op_str}")
+
+for fn in (0x0804D190, 0x08043710):
+    body = walk_cfg(fn, limit=1200 if fn == 0x0804D190 else 240)
+    lines.append(f"### Slot-payload stores in CFG rooted at 0x{fn:08X}")
+    payload_stores = []
+    for z in body:
+        if not z.mnemonic.lower().startswith(("str", "stm")):
+            continue
+        for op in z.operands:
+            if op.type == ARM_OP_MEM and op.mem.disp in (0x8, 0x10, 0x14, 0x1C, 0x20, 0x28, 0x5DE, 0x60, 0x64):
+                payload_stores.append(f"0x{z.address:08X}: {z.mnemonic} {z.op_str}")
+    lines.extend([f"- {s}" for s in payload_stores] or ["- none"])
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; entry literal refs={len(literal_refs)}; aligned refs={len(aligned)}; +0x5C0 stores={len(hits)}; global refs={len(global_sites)}")
