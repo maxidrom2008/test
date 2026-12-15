@@ -1034,3 +1034,14 @@ Workflow запускается при изменениях в `firmware-analysi
   - `0x0804AF72`: форматирует 20 байт в destination object+0x5CA из source object+0x66. Максимальный последний байт — +0x5DD; MSG расположен на +0x5DE, то есть callback заканчивает запись ровно перед MSG.
 - Следовательно, все четыре callback targets из трёх descriptor tables исключены как непосредственные writers MSG +0x5DE в изученных телах; в частности, прежнее подозрение на переполнение callback `0x0804AF72` не подтверждается.
 - Следующий приоритет: runtime target/state provenance для глобального dispatch pointer `0x200160D0`, а также внешние transport/descriptor paths, которые могут передать MSG через косвенный destination pointer.
+
+
+## Новый приоритет: NDTP task-slot callback payloads (2026-12-15)
+
+- В `ndtp-slot-callback-trace.md` ранее были перечислены slot bases object+0x08/+0x14/+0x20, но сканер не проверял payload callback words по slot+0x08. Это пропуск: абсолютные offsets NDTP object — **+0x10/+0x1C/+0x28**.
+- `0x0804E2C2..0x0804E2D0` вычисляет slot pointer как `object + 12*index` и сохраняет его в `[object+0x60]`; task handler `0x08043710` загружает callback из `[slot+8]` в `0x08043734` и вызывает его в `0x0804373A` с R0=NDTP object. Это подтвержденная структура вызова.
+- В CFG функции `0x0804D190` обнаружены `strh r2,[r1,#8]` в `0x0804E4A2` и `0x0804E4CE`. Пока не установлено, является ли R1 одним из slot pointers или другим descriptor pointer; эти инструкции требуют регистрового/адресного разрешения.
+- Это более конкретный непрямой путь, чем уже проверенные `object+0x5C0` callbacks. Расширен `trace_ndtp_callback_registration.py`: добавлены focused windows для `0x0804E2C2`, `0x0804E4A2`, `0x0804E4CE`, `0x08043710`, `0x08043734`, `0x0804373A`, а также scan stores к offsets +0x08/+0x10/+0x14/+0x1C/+0x20/+0x28/+0x5DE/+0x60/+0x64.
+- Script commit: `40be3933a72ed2c7d728ab32da32bebae55d8075`. Actions run №196 / ID `49627579359` queued at commit; дождаться artifact и разобрать окна/CFG прежде чем делать вывод о payload writer.
+- Следующий шаг после run №196: восстановить R1 в `0x0804E4A2/0x0804E4CE`, сопоставить destination с `0x20014EC0/0x20014ECC/0x20014ED8` и их `+8` callback words, затем проследить callback targets из этих words до memory effects по NDTP object+0x5DE.
+- HEX не изменялся.
