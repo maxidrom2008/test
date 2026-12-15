@@ -584,3 +584,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Проверить оставшиеся callees `0x0802C56A`, `0x0804F454`, `0x0804664A`, `0x08051CD0`: восстановить границы функций, их реальные callers и все writes/copy paths. Приоритет — `0x08051CD0` (получает base в R0) и `0x0804F454` (получает base в R0), затем функции с base в R1.
 
 - **HEX не изменялся.** Новые изменения только в Python static-analysis scripts и GitHub Actions workflow.
+
+### Расширение caller/tail-call анализа и проверка callees (2026-12-15)
+
+- [x] Runs №148 / ID `49582834612`, №149 / ID `49582882262`, №150 / ID `49582930330` завершились failure на шаге 17 из-за синтаксических ошибок в добавленном tail-branch отчёте (`found = set()\\ntail_found = set()` и literal `\\n` в списке строк). Это ошибки Python-скрипта; прошивка не затрагивалась.
+- [x] Run №151 / ID `49582967623`, commit `e1ba2e00c25571fa28a5428472f02f3452678f6c`, job `152679178113` success, artifact `16901371854`. В отчёте 7 direct BL candidates и 6 unconditional branch candidates. Ветка `BX LR` и обычные внутренние B-ветви попали в список, поэтому их нельзя считать tail-calls.
+- [x] Исправлен критерий tail-call: direct unconditional branch считается tail-call candidate только если target начинается с PUSH/STMDB prologue. Commit `be04e248e8372b7ff467d510af15befcbb8a3c29`.
+- [x] Добавлен `trace_ndtp_candidate_callees.py` для inspection callees `0x0802C56A`, `0x08033F70`, `0x0804F454`, `0x0804664A`, `0x08051CD0` (commit `1b488b4d6e10529dc62a3c716fd74a525bc786be`); workflow step и artifact include добавлены commit `249f77526f0837e772a1b744c4a7a1e0a4b29164`.
+- [ ] Проверить runs №152 / ID `49583453381`, №153 / ID `49583569464`, №154 / ID `49583595074`; нужен успешный run на последнем workflow commit, скачать artifact, прочитать `ndtp-object-callers.md` и `ndtp-candidate-callees.md`. Убедиться, что tail-call candidate `0x0802DA5E→0x0804CBB0` единственный/объяснимый и проверить тела остальных callees на setter/copy paths.
+- **HEX не изменялся.**
