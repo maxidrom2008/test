@@ -996,3 +996,16 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Commit: `87808186caae6a006dc0f9780ef9e01fce5740e7` (`Expand NDTP object field write provenance scan`).
 - [x] После задержки GitHub Actions создал run №195 / ID `49625716443` на commit `87808186caae6a006dc0f9780ef9e01fce5740e7`; job ID `152832817076`. На момент проверки `in_progress`, artifact ещё отсутствует. Скрипт исполняется; выводы по расширенному XREF делать только после чтения artifact.
 - [ ] После запуска сравнить новые stores в `+0x08/+0x14/+0x20` (callback slots), `+0x60/+0x64` (slot cursor/state), `+0x5C0` (object callback) с предыдущими CFG findings. Затем проследить любые новые helper calls, которые получают object/interior pointers, и вычислить фактические write ranges относительно MSG `0x20015496`.
+
+
+## Результаты расширенного NDTP object-field scan — run №195 (2026-12-15)
+
+- GitHub Actions run #195 завершился успешно: https://github.com/maxidrom2008/test/actions/runs/49625716443
+- Head commit: `87808186caae6a006dc0f9780ef9e01fce5740e7`; artifact ID `16920283934`, SHA256 `1fcb4ee0e3743f27f38d97f886ce115df006671594e401dc68db3d445e6445df`.
+- Отчёт `ndtp-msg-writers.md` повторно подтвердил: прямые операнды +0x5DE — только чтение в `0x08034032` и запись в `0x0803F04C`; локальных computed stores, перекрывающих реальный MSG `0x20015496`, не найдено.
+- Запись `0x0803F04C` относится к отдельному event-handler object `0x2001DF58`, её адрес назначения `0x2001E536`; это не NDTP MSG `0x20015496`.
+- Новый глобальный local-trace поиск записей в отслеживаемые поля NDTP (+0x08/+0x14/+0x20/+0x60/+0x64/+0x5C0) также не нашёл записей в локальных traces.
+- `ndtp-slot-callback-trace.md`: callback slots +0x08/+0x14/+0x20; локальные трассы не обнаружили записи callback pointers в slot+8. Поле object+0x60 записывается в `0x0804E2D0`, читается в `0x0804E2E6`; callback загружается из slot+8 в `0x08043734` и может вызываться в `0x0804373A`.
+- `ndtp-object-callbacks.md`: подтверждены записи только в global callback field `0x20014668` из четырёх мест; object callback field `0x20015478` загружается/вызывается в `0x0804B084/0x0804B08C`, но локальная трасса не нашла его store.
+- Вывод: run195 расширил отрицательные результаты, но не установил источник MSG. Это всё ещё статический локальный анализ; generic memcpy/memset, descriptor copy, DMA и aliases не исключены. Следующий шаг — анализ функций/путей, передающих NDTP object или interior pointers (в частности `0x0802C56A`, `0x08033F70`, `0x0804F454`, `0x0804664A`, `0x08051CD0`) и generic memory-copy/set helpers; затем отдельно проверить descriptor/transport path.
+- Firmware HEX не изменялся.
