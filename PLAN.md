@@ -227,7 +227,14 @@
 - [x] `0x0804AF90` вызывается из initialization branch `0x0804CCA0` внутри owner path; этот branch выбирается при нулевом global state pointer `[0x20015598]`. Это подтверждает, что MSG гарантированно обнуляется при первичной инициализации объекта; пока не найден подтверждённый последующий writer.
 - [x] Обнаружен главный незакрытый indirect state path: функция `0x0804E714` загружает global dispatch pointer `[0x200160D0]` и при ненулевом значении выполняет `MOV PC,R0` в `0x0804E734`. В owner state machine `0x0804D190` регистр SL указывает на `0x200160D0`; state labels записываются в этот global pointer, затем dispatch выполняется через `MOV PC,R1` в `0x0804D1FE`.
 - [x] Literal pool `0x0804DF74..0x0804E02C` содержит 22 уникальных Thumb state-label targets, включая `0x0804D200`, `0x0804D27E`, `0x0804D4F2`, `0x0804D426`, `0x0804D730`, `0x0804D472`, `0x0804D4AC`, `0x0804D524`, `0x0804D562`, `0x0804D57E`, `0x0804D5A2`, `0x0804D5DA`, `0x0804D5FE`, `0x0804D61A`, `0x0804D650`, `0x0804D678`, `0x0804D692`, `0x0804D6B8`, `0x0804D6DA`, `0x0804D6FE`, `0x0804D70A`, `0x0804D75A`. Эти targets не все покрывались предыдущим CFG walk, поскольку вход осуществляется через dynamic `MOV PC`.
-- [ ] Следующий шаг: trace все 22 state-label targets как CFG entries с `R4=OBJECT`, собрать stores к `[object+0x5DE]`, вызовы generic setters и дальнейшие indirect calls; затем определить, какой target реально может исполняться до `0x08043710/0x08034004`. Проверить, нет ли writer-а в этих динамических state paths. До этого считать zeroed MSG ведущим объяснением, но не окончательно доказанной runtime-причиной.
+- [x] 22 state-label targets добавлены в CFG trace в commit `8bb694c32b86535c9b6bb9aca744321d0d1eabeb`; результат ожидается в run №188.
+
+### Следующий инструментальный шаг: dynamic global-dispatch state labels (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` дополнен поиском 22 Thumb state-label targets из literal pool `0x0804DF74..0x0804E02C`, который записывается в global dispatch pointer `0x200160D0`. Для каждого target запускается CFG walk (до 360 инструкций) с предположением `R4=OBJECT`; собираются stores в `+0x5DE`, `+0x5BA/+0x5BC/+0x5C0`, `+0x60/+0x64`, прямые calls и indirect control transfers.
+- [x] Commit: `8bb694c32b86535c9b6bb9aca744321d0d1eabeb` (`Trace dynamic state labels from NDTP global dispatcher`).
+- [x] Actions run №188 / ID `49603640797` создан на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №188 изучить каждый state target и найти, какой из них может записать MSG или вызвать setter/copy helper. Сопоставить target activation conditions (object+0x5BA, +0x65, +0x668 и global flags) с порядком вызова builder.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
