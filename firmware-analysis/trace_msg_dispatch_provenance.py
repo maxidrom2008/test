@@ -64,6 +64,7 @@ targets = {
     0x08053224: "selector-copy callback",
     0x0804A14C: "sets selector 8 and dispatches descriptor 0x0805C7B8",
     0x08043970: "decrement selector and refresh table pointers",
+    0x08043710: "NDTP task/state handler (scheduler entry provenance)",
 }
 refs = {t: [] for t in targets}
 for x in ins:
@@ -138,7 +139,19 @@ for x in ins:
         lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
 
 
-lines += ["", "## Event-handler entry contexts and NDTP task/builder", ""]
+lines += ["", "## Direct caller contexts for NDTP task/state handler", ""]
+task_callers = sorted({src for src, _, _ in refs[0x08043710]})
+if task_callers:
+    for src in task_callers:
+        lines.append(f"### Caller window around 0x{src:08X}")
+        for x in ins:
+            if src - 0x30 <= x.address < src + 0x40:
+                lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        lines.append("")
+else:
+    lines.append("- No direct immediate call/jump reference found; task handler may be reached through an indirect call or scheduler table.")
+    lines.append("")
+lines += ["## Event-handler entry contexts and NDTP task/builder", ""]
 for lo, hi, label in [
     (0x08035A60, 0x08035AB0, "direct branch into event handler from 0x08035A8E"),
     (0x0804F4C0, 0x0804F540, "direct branch into event handler from 0x0804F4FC"),
@@ -168,7 +181,7 @@ for base, label, count in [
     lines.append("")
 
 lines += ["## Raw pointer occurrence check", ""]
-for value in (0x08053225, 0x0805C624, 0x0805C7B8, 0x0804FD5D):
+for value in (0x08053225, 0x0805C624, 0x0805C7B8, 0x0804FD5D, 0x08043711, 0x08043710):
     needle = value.to_bytes(4, "little")
     hits = []
     for addr in addrs:
@@ -184,7 +197,7 @@ lines += [
     "- The global object callback linkage is established for the object stored at 0x200148B4.",
     "- The 0x08053224 pointer family is not linked by this evidence to that object's +0x5C callback. Its table ownership and runtime reachability remain unresolved.",
     "- The selector update path and the code-7 write are statically consistent, but object identity with the NDTP builder's R5 object and runtime ordering are not established.",
-    "- Next: trace the caller/entry path that invokes the 0x0803EAE0..0x0803EB7E routine and the scheduling path that invokes 0x0803EBF0; then prove which event handler runs immediately before the builder reads object+0x5DE.",
+    "- Next: inspect direct caller windows and raw pointer occurrences for task handler 0x08043710. If no direct caller is found, trace scheduler/task descriptor registrations and indirect dispatch; prove the input R0 object before comparing it with 0x2001DF58.",
 ]
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
