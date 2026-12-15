@@ -1196,3 +1196,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - `0x08039B5C` itself also suppresses event processing for mode 0 or 3. For other values, it reads RTC via `0x080520B8` (peripheral `0x40002800`), converts date/time fields, compares the new time value with stored previous value at `0x2001E268`, and sets event flag `0x2001E274=1` only when the converted value changes. Main loop polls this flag and invokes `0x0803EBF0`.
 - Следовательно, найден конкретный конфигурационный gate для обычного RTC-driven MSG update: `TIME` mode 0 или 3 блокирует event flag; допустимые активные значения — из диапазона 1,2,4,5,6,7. Это не доказывает, что именно этот путь является единственным источником MSG, но даёт точное проверяемое условие. Default initializer `0x08058E98` не задаёт `+0x3D6`, поэтому при нулевом BSS значение по умолчанию — 0 до получения `time_set`.
 - Не менять `time_set` вслепую: назначение каждого режима 1/2/4/5/6/7 ещё не восстановлено. Следующий шаг — разобрать потребителей TIME mode (особенно `0x08045E80`, `0x08039F84`, `0x08039FA0`) и выяснить, какой режим предназначен для нормального NDTP event flow. HEX не изменялся.
+
+
+## Уточнение семантики TIME modes
+
+- Status formatter `0x08050630` emits `!TDS:%u,!FIL:%u,!MGT:%u,!TIME:%u`; последний аргумент берётся из `0x20013C78+0x3D6`. Значит `+0x3D6` действительно является публично отображаемой конфигурацией TIME, а не случайным state byte.
+- Predicate `0x08039F84` возвращает true для TIME mode >=4. Он используется NDTP state paths `0x0804CE9C`, `0x0804DDE8`, `0x0804DE52`; при mode>=4 код входит в modem-time branch и отправляет AT-команды `AT+CTZU=1` (`0x08061EE7`) и `AT+CCLK?` (`0x08061F3F`). Это подтверждает, что modes 4..7 включают cellular/modem time handling.
+- Predicate `0x08039FA0` вычисляет mask `0x63 >> (mode-1)` для modes1..7; он выделяет modes 1,2,6,7. Точные значения/источники для каждого режима пока не назначены; не интерпретировать их как GPS/NTP без дополнительных callers.
+- Практическая проверка без патча: получить текущий status `!TIME`/config `time_set` и проверить значение. `0` или `3` блокируют RTC-driven event generation; `4..7` активируют modem-time handling; для `1/2` event path включается, но точная семантика режима требует дополнительного анализа. HEX не изменялся.
