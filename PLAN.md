@@ -78,10 +78,12 @@
 
 ### Следующий инструментальный шаг: callback helper (2026-12-15)
 
-- [x] `firmware-analysis/trace_ndtp_callback_registration.py` расширен: теперь отчёт печатает выбранную запись таблицы index 8, тело callback `0x0804AF72`, direct callsites и дизассемблирование helper `0x08020630`, а также bytes/ASCII данных по `0x080609B4`.
+- [x] `firmware-analysis/trace_ndtp_callback_registration.py` расширен: теперь отчёт печатает candidate record index 0 таблицы `0x0805E260` (не утверждая, что runtime выбрал этот index), тело callback `0x0804AF72`, direct callsites и дизассемблирование helper `0x08020630`, а также bytes/ASCII данных по `0x080609B4`.
 - [x] Commit скрипта: `3e12d819b0011bfcaadfd88e734a77fc6c0a475a`.
 - [x] GitHub Actions run №176 / ID `49592896308` запущен на указанном commit; на последней проверке `queued`, job ID `152714890809`, artifact пока отсутствует. Это ожидание workflow, не активное время анализа.
 - [ ] После завершения run №176 скачать artifact, прочитать `ndtp-callback-registration.md`, определить, пишет ли helper `0x08020630` в диапазон `0x20015496` или только в соседний буфер. Если helper generic, классифицировать операции по аргументам/ветвям, не только по mnemonic.
+- [x] Уточнена маркировка отчёта: запись `0x0805E260` — только candidate record index 0 для соответствующей таблицы; R3 передаётся как размер таблицы, а активный index runtime-зависим.
+- [x] Скрипт commit `9a58463f132ce539599199f90d014e9a58d1d5cd` (`Clarify callback table index is dynamic, not caller count`). Actions run №177 / ID `49593280776` запущен на этом commit; последняя проверка: `in_progress`, artifact пока отсутствует.
 - [x] Run №175 / ID `49592560446` завершился `success`; job ID `152713674057`, artifact ID `16905816463`, SHA-256 `43d36d413b6fc840383294c3d14a8c95b6dd2eac95a8d46287d0288761808e58`. `ndtp-callback-tables.md` скачан и изучен; установлены три таблицы и динамическая семантика count/index (см. поправку выше).
 
 ### Новые результаты продолжения после run №112 (2026-12-14)
