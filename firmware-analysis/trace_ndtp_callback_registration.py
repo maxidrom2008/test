@@ -239,5 +239,92 @@ for a in range(0x080609B4, 0x080609F4):
 lines.append(f"- 0x080609B4 bytes: {const.hex(' ')}")
 lines.append(f"- ASCII: {const.decode('ascii', errors='replace')!r}")
 
+
+# Decode the separate input-command dispatch tables used by 0x0804AFC0.
+CMD_NAMES = 0x0805D9EC
+CMD_HANDLERS = 0x0805DADC
+CMD_COUNT = 60
+lines += ["", "## Input-command dispatch tables (60 parallel entries)", ""]
+cmd_targets = {}
+for idx in range(CMD_COUNT):
+    np = word(CMD_NAMES + idx * 4)
+    hp = word(CMD_HANDLERS + idx * 4)
+    name = ""
+    if np:
+        p = np & ~1
+        raw = bytearray()
+        for a in range(p, p + 64):
+            if a not in mem or mem[a] == 0:
+                break
+            raw.append(mem[a])
+        name = raw.decode("ascii", errors="replace")
+    entry = (hp & ~1) if hp else 0
+    lines.append(f"- index {idx:02d}: name_ptr=0x{np:08X} name={name!r}; handler_ptr=0x{hp:08X}; entry=0x{entry:08X}")
+    if entry:
+        cmd_targets.setdefault(entry, []).append(idx)
+
+by_addr = {x.address: x for x in ins if x.id}
+def walk_cfg(entry, limit=120):
+    todo = [entry]
+    seen = set()
+    body = []
+    while todo and len(body) < limit:
+        pc = todo.pop(0)
+        while pc in by_addr and pc not in seen and len(body) < limit:
+            x = by_addr[pc]
+            seen.add(pc)
+            body.append(x)
+            nxt = x.address + x.size
+            mn = x.mnemonic.lower()
+            if mn in ("bx", "pop", "pop.w") and ("lr" in x.op_str or "pc" in x.op_str):
+                break
+            if mn == "bx" or mn == "mov" and x.op_str.startswith("pc,"):
+                break
+            if x.group(CS_GRP_CALL):
+                pc = nxt
+                continue
+            if x.group(CS_GRP_JUMP):
+                target = next((o.imm & 0xFFFFFFFF for o in x.operands if o.type == ARM_OP_IMM), None)
+                conditional = mn.startswith(("beq","bne","bhi","blo","bhs","bls","bgt","blt","bge","ble","bpl","bmi","bvc","bvs","cbz","cbnz"))
+                if target is not None and 0x08000000 <= (target & ~1) < 0x09000000:
+                    todo.append(target & ~1)
+                if conditional:
+                    pc = nxt
+                    continue
+                break
+            pc = nxt
+    return sorted(body, key=lambda x: x.address)
+
+lines += ["", "## Command handler CFG summaries", ""]
+for entry, indices in sorted(cmd_targets.items()):
+    body = walk_cfg(entry)
+    stores = []
+    calls = []
+    msg_stores = []
+    for x in body:
+        if x.group(CS_GRP_CALL):
+            target = imm(x)
+            calls.append(f"0x{x.address:08X} {x.mnemonic} {x.op_str}" + (f" -> 0x{target:08X}" if target is not None else ""))
+        if x.mnemonic.lower().startswith(("str","stm")):
+            for op in x.operands:
+                if op.type == ARM_OP_MEM:
+                    disp = op.mem.disp
+                    if disp >= 0x500:
+                        stores.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+                    if disp == 0x5DE:
+                        msg_stores.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append(f"### Handler 0x{entry:08X}; table indices {indices}; decoded CFG instructions={len(body)}")
+    if msg_stores:
+        lines.append("**DIRECT +0x5DE STORE CANDIDATE**")
+    lines.append("Stores with displacement >= 0x500:")
+    lines.extend([f"- {s}" for s in stores] or ["- none"])
+    lines.append("Direct/indirect calls:")
+    lines.extend([f"- {s}" for s in calls] or ["- none"])
+    lines.append("Entry instructions:")
+    lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in body[:18]])
+    if msg_stores:
+        lines.append("MSG displacement stores:")
+        lines.extend([f"- {s}" for s in msg_stores])
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; entry literal refs={len(literal_refs)}; aligned refs={len(aligned)}; +0x5C0 stores={len(hits)}; global refs={len(global_sites)}")
