@@ -472,6 +472,15 @@ Workflow запускается при изменениях в `firmware-analysi
 
 
 
+
+### Run №136 — CFG v2 с literal-pool targets (2026-12-15)
+
+- [x] Обновлён `trace_ndtp_targeted_cfg.py`: теперь call instructions идут по fall-through, а register-indirect `MOV PC,Rn` / TBB/TBH получают консервативный список in-range адресов, найденных в PC-relative literal loads.
+- [x] Script commit: `08f4dfa1b4bd6dc4fc4cc49914b2dcb1a3cc636a`.
+- [x] Проверен Actions run №136 / ID `49578275451`, SHA `08f4dfa1b4bd6dc4fc4cc49914b2dcb1a3cc636a`: job `152662256265`; на момент записи status `in_progress`, шаг 9 `Trace NDTP-to-modem transport path` выполнялся; новый targeted CFG — шаг 18, ещё не запущен.
+- [ ] После завершения проверить шаг 18, artifact `ndtp-targeted-cfg.md`, reachability `0x0804E2F0`, значения R4/R0 и сохранить результат/ошибку с конкретным traceback.
+- **HEX не изменялся.**
+
 ### Результат run №135 и разрешение indirect state dispatch (2026-12-15)
 
 - [x] Run №135 ID `49577584191`, SHA `f6da0dce5a79e2814905b5b7b48c5e62002bb769`: все 21 основных шага workflow завершились успешно; job `152659771813`; artifact `16897748168` скачан и распакован в `/tmp/fw135`.
