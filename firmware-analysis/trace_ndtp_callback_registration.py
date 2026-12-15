@@ -264,10 +264,12 @@ for idx in range(CMD_COUNT):
         cmd_targets.setdefault(entry, []).append(idx)
 
 by_addr = {x.address: x for x in ins if x.id}
+switch_tables = {}
 def walk_cfg(entry, limit=120):
     todo = [entry]
     seen = set()
     body = []
+    local_switches = {}
     while todo and len(body) < limit:
         pc = todo.pop(0)
         while pc in by_addr and pc not in seen and len(body) < limit:
@@ -283,6 +285,36 @@ def walk_cfg(entry, limit=120):
             if x.group(CS_GRP_CALL):
                 pc = nxt
                 continue
+            if mn in ("tbb", "tbh"):
+                # Thumb TBB/TBH table entries are unsigned offsets scaled by 2 from PC.
+                scale = 1 if mn == "tbb" else 2
+                table_base = x.address + 4
+                case_count = 64
+                for prev in reversed(ins):
+                    if prev.address >= x.address:
+                        continue
+                    if x.address - prev.address > 0x20:
+                        break
+                    if prev.mnemonic.lower().startswith("cmp"):
+                        immed = [o.imm for o in prev.operands if o.type == ARM_OP_IMM]
+                        if immed and 0 <= immed[-1] < 128:
+                            case_count = immed[-1] + 1
+                        break
+                targets = []
+                for idx in range(case_count):
+                    a = table_base + idx * scale
+                    if scale == 1:
+                        off = mem.get(a)
+                    else:
+                        off = (mem.get(a, 0) | (mem.get(a + 1, 0) << 8))
+                    if off is None:
+                        continue
+                    target = table_base + 2 * off
+                    if 0x08000000 <= target < 0x09000000:
+                        targets.append(target)
+                        todo.append(target)
+                local_switches[x.address] = targets
+                break
             if x.group(CS_GRP_JUMP):
                 target = next((o.imm & 0xFFFFFFFF for o in x.operands if o.type == ARM_OP_IMM), None)
                 conditional = mn.startswith(("beq","bne","bhi","blo","bhs","bls","bgt","blt","bge","ble","bpl","bmi","bvc","bvs","cbz","cbnz"))
@@ -293,6 +325,7 @@ def walk_cfg(entry, limit=120):
                     continue
                 break
             pc = nxt
+    switch_tables[entry] = local_switches
     return sorted(body, key=lambda x: x.address)
 
 lines += ["", "## Callback target installed by command handler 0x08053A88", ""]
@@ -333,8 +366,8 @@ for helper_target in (0x080536A8, 0x0803AEE2, 0x08054C40, 0x080502CC):
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in helper_body[:100]])
 
 lines += ["", "## NDTP task-slot callback initialization paths", ""]
-for fn in (0x0804D190, 0x080539C4, 0x08048D34, 0x0804B36C):
-    body = walk_cfg(fn, limit=600 if fn == 0x0804D190 else 180)
+for fn in (0x0804D190, 0x080539C4, 0x08048D34, 0x0804B36C, 0x0804CBB0, 0x0804AFC0):
+    body = walk_cfg(fn, limit=1000 if fn in (0x0804D190, 0x08048D34) else 240)
     lines.append(f"### Function 0x{fn:08X}; decoded CFG instructions={len(body)}")
     slot_stores = []
     calls = []
@@ -349,6 +382,10 @@ for fn in (0x0804D190, 0x080539C4, 0x08048D34, 0x0804B36C):
     lines.extend([f"- {s}" for s in slot_stores] or ["- none"])
     lines.append("Calls:")
     lines.extend([f"- {s}" for s in calls] or ["- none"])
+    if switch_tables.get(fn):
+        for sw, targets in switch_tables[fn].items():
+            lines.append(f"TBH/TBB at 0x{sw:08X}: {len(targets)} case targets")
+            lines.extend([f"- case {n}: 0x{t:08X}" for n, t in enumerate(targets)])
     lines.append("Entry instructions:")
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in body[:36]])
 
