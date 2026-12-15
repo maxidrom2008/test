@@ -156,7 +156,8 @@ for i, inst in enumerate(ins):
 lines += [
     "## Summary",
     "",
-    f"- Direct calls identified with the object pointer in R0-R3: {len(found)}.",\n    f"- Candidate unconditional tail branches with the object pointer in R0-R3: {len(tail_found)}.",
+    f"- Direct calls identified with the object pointer in R0-R3: {len(found)}.",
+    f"- Candidate unconditional tail branches with the object pointer in R0-R3: {len(tail_found)}.",
     "- Callee-saved R4-R11 are retained across BL per AAPCS; caller-saved registers are cleared.",
     "- This is still a linear candidate scan, not a control-flow proof; inspect call-site CFG before treating a candidate as reachable.",
     "- Stored pointers, indirect calls, and bulk-copy descriptors require separate tracing.",
