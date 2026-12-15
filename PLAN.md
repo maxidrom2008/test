@@ -234,7 +234,16 @@
 - [x] `trace_ndtp_callback_registration.py` дополнен поиском 22 Thumb state-label targets из literal pool `0x0804DF74..0x0804E02C`, который записывается в global dispatch pointer `0x200160D0`. Для каждого target запускается CFG walk (до 360 инструкций) с предположением `R4=OBJECT`; собираются stores в `+0x5DE`, `+0x5BA/+0x5BC/+0x5C0`, `+0x60/+0x64`, прямые calls и indirect control transfers.
 - [x] Commit: `8bb694c32b86535c9b6bb9aca744321d0d1eabeb` (`Trace dynamic state labels from NDTP global dispatcher`).
 - [x] Actions run №188 / ID `49603640797` создан на этом commit; последняя проверка `queued`, artifact пока отсутствует.
-- [ ] После завершения run №188 изучить каждый state target и найти, какой из них может записать MSG или вызвать setter/copy helper. Сопоставить target activation conditions (object+0x5BA, +0x65, +0x668 и global flags) с порядком вызова builder.
+- [x] Run №188 завершился `success`; все 22 state-label targets проверены. Прямых stores в MSG нет; выявлены общие helper calls, которые будут прослежены отдельно.
+
+### Результаты dynamic global-dispatch state-label run №188 (2026-12-15)
+
+- [x] Run №188 / ID `49603640797` завершился `success`; job ID `152753453560`, все шаги успешны. Artifact ID `16909722586`, SHA-256 `8b900aa88696e54d1a30d4f7302474c1c7ce152df06579372b9127771a684c7e`, распакован в `/tmp/fw188`; изучен `ndtp-callback-registration.md`.
+- [x] Все 22 literal state-label targets из `0x0804DF74..0x0804E02C` прошли CFG trace с `R4=OBJECT`. В ни одном target не найден direct store через R4 в `object+0x5DE`; также не обнаружены direct writes в callback slots `+8/+0x14/+0x20`.
+- [x] State handlers обновляют другие поля: в частности `object+0x5BA`, `object+0x5BC`, `object+0x60`, а также `object+0x178`, `+0x6BC/+0x6BD`. Это state/slot status, не MSG.
+- [x] Ключевой state path `0x0804D6FE/0x0804D70A/0x0804D730/0x0804D75A` сходится на общей последовательности `0x0804DAE2..0x0804E330`; в ней вызываются `0x0804B36C`, `0x0804E800`, `0x08039F84`, `0x08039F9E`, `0x08020FF8`, `0x08020C90`, и далее NDTP task handler `0x08043710` в `0x0804E2F0`. Значит, state machine действительно приводит к builder path, но сам state-label code MSG не записывает.
+- [x] Другие state labels вызывают `0x080432E4` (`0x0804D224`, `0x0804D3F4`), `0x0804A7AA` (`0x0804DD1A`, `0x0804DD34`), `0x0804ACAE`, `0x08042416`, `0x08051FB4`, `0x080368A8`, `0x0802DB0A`. Эти helper-ы остаются кандидатами на косвенный side effect.
+- [ ] Следующий шаг: разобрать helper functions `0x080432E4`, `0x0804A7AA`, `0x0804ACAE`, `0x08042416`, `0x08055CD2`, `0x08051FB4`, а также `0x08039F84/0x08039F9E`; проверить их stores в NDTP object и дальнейшие calls. Сопоставить activation conditions state labels с моментом вызова builder.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
