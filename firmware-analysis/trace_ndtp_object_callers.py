@@ -163,4 +163,4 @@ lines += [
     "- No firmware bytes are modified.",
 ]
 (ROOT / "ndtp-object-callers.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-print(f"Wrote ndtp-object-callers.md: {len(found)} direct call candidates")
+print(f"Wrote ndtp-object-callers.md: {len(found)} direct calls; {len(tail_found)} tail branches")
