@@ -611,3 +611,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Workflow добавлен шаг `Trace NDTP slot callback registration` и artifact `ndtp-slot-callback-trace.md` (commit `6d20a388b0125d7d696fb78fbabe6118abcca30a`).
 - [ ] Проверить новый run после commit `6d20a388...`: получить `ndtp-slot-callback-trace.md`; определить все writes в callback slots и slot pointer; если локальный scan не найдёт writer, расширить на memory-state/interprocedural propagation для store `[object+0x60]` → load `[object+0x60]` → callback `[slot+8]`.
 - **HEX не изменялся.**
+
+### Результат поиска slot callback writers (2026-12-15)
+
+- [x] Run №157 / ID `49585537941`, commit `6d20a388b0125d7d696fb78fbabe6118abcca30a`, job `152688369746` success, 27 steps; artifact `16902671303` скачан в `/mnt/data/gd32f450-analysis-run157.zip`, распакован в `/tmp/fw157`.
+- [x] `ndtp-slot-callback-trace.md`: direct callback slot materializations — 0; local computed callback-slot store candidates — 0; tracked accesses к object+0x60/+0x64 — 4: read +0x64 и +0x60 в `0x08043718/0x0804371C`, write +0x60 в `0x0804E2D0`, read +0x60 в `0x0804E2E6`. Следовательно, локальные base-materialization traces не обнаружили, кто записывает `[slot+8]`.
+- [x] Это не доказывает отсутствия callback writer: сканер пока не переносит memory value `[object+0x60]` между store/load и не регистрирует вызовы, в которые передаётся computed slot pointer. Callback target остаётся неизвестным.
+- [ ] Расширить slot scanner: добавить local memory-state для `STR Rslot,[object+0x60]` → `LDR Rslot,[object+0x60]`, а также регистрировать BL/BLX, где R0-R3 содержат `object+12*index` или `object+12*index+8`. По найденным call targets построить CFG и проверить, кто устанавливает callback pointer и может ли он писать `object+0x5DE`.
+- **HEX не изменялся.**
