@@ -2,8 +2,8 @@
 """Find direct calls where a materialized 0x20014EB8 object pointer reaches R0-R3."""
 from pathlib import Path
 from intelhex import IntelHex
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL
-from capstone.arm import ARM_OP_IMM, ARM_OP_REG
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP
+from capstone.arm import ARM_OP_IMM, ARM_OP_REG, ARM_CC_AL, ARM_CC_INVALID
 
 ROOT = Path("firmware-analysis")
 ih = IntelHex(str(ROOT / "ASN_GD32F450_rev95_2026-11-09.hex"))
@@ -44,7 +44,7 @@ lines = [
     "including callee-saved R4-R11, across direct calls (caller-saved registers are "
     "invalidated after BL). The local scan window is extended to 0x800 bytes / 512 "
     "decoded instructions to cover the known R4 materialization before 0x0804E2F0. "
-    "This remains a linear heuristic, not CFG proof; branch reachability and aliases "
+    "This follows the fall-through path after conditional branches and stops at unconditional control-flow transfers; it is still not full CFG proof, and aliases "
     "through memory are not resolved.",
     "",
 ]
@@ -125,6 +125,15 @@ for i, inst in enumerate(ins):
                 reg_id = regids.get(name)
                 if reg_id is not None:
                     regs.pop(reg_id, None)
+        # Follow only the fall-through edge of conditional branches. Never
+        # carry register state across an unconditional jump/return or an
+        # indirect tail dispatch into a different basic block.
+        if y.group(CS_GRP_JUMP):
+            m = y.mnemonic.lower()
+            conditional = (m.startswith(("cbz", "cbnz")) or
+                           y.cc not in (ARM_CC_AL, ARM_CC_INVALID))
+            if not conditional:
+                break
 
 lines += [
     "## Summary",
