@@ -470,6 +470,16 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Следующий шаг: прекратить расширять линейное окно. Сделать targeted CFG/basic-block trace только для функции, содержащей `0x0804E2F0`: восстановить реальную границу функции и предшествующий control flow, проследить R4 от MOVW/MOVT до MOV R0,R4 с учётом ветвей и calls; затем проверить callee `0x08043710` и вызов builder `0x08034004`. Параллельно анализировать writer/copy paths к адресу `0x2001F706`.
 - **HEX не изменялся.** Run №133 — только статический анализ; NDTP MSG не исправлен и runtime-тест не выполнен.
 
+
+### Переход на targeted CFG/dataflow для caller NDTP (2026-12-15)
+
+- [x] По итогам run №133 прекращён поиск caller-ов расширенным линейным окном: он дал 21 candidate, пропустил известный вызов и включил ложноположительные результаты из-за пересечения ветвей/basic blocks.
+- [x] Добавлен `firmware-analysis/trace_ndtp_targeted_cfg.py`, который строит достижимый instruction-level CFG от кандидата entry `0x0804D190` (PUSH prologue; direct incoming branch из `0x0804D0CE`), проходит conditional edges и fallthrough после BL, а также отслеживает значения R4/R0 до call-site `0x0804E2F0`. Учитывает сохранение R4 через BL по AAPCS; непрямые переходы TBB/TBH помечены как ограничения.
+- [x] Добавлен workflow step `Trace NDTP caller with targeted CFG/dataflow` и artifact `ndtp-targeted-cfg.md`.
+- [x] Скрипт commit `6a8da3e1ccf1debd0f130205f1b92c680dbfb10b`; workflow commit `f6da0dce5a79e2814905b5b7b48c5e62002bb769`.
+- [ ] Проверить новый Actions run, особенно CFG root reachability и состояние R4/R0 на `0x0804E2F0`. Если target не достигнут, проверить функцию root/непрямые switch edges; если достигнут, зафиксировать, совпадает ли R4/R0 с `0x2001F128`.
+- **HEX не изменялся.** Это новый статический анализ, не исправление NDTP MSG и не runtime-подтверждение.
+
 ### Расширение caller trace на callee-saved регистры (2026-12-15)
 
 - [x] После run №132 установлено, что исходный сканер ограничивал окно 0x100 байт / 80 инструкций и поэтому не доходил от materialization `R4=0x2001F128` в `0x0804DF12/0x0804DF1A` до вызова `0x08043710` около `0x0804E2F0`.
