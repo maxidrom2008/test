@@ -210,6 +210,14 @@
 - [x] Классифицированы кандидаты: `0x0802C56A` и `0x08033F70` только очищают halfword по переданному `object+0x1B8`; `0x0804F454` записывает sentinels в `object+0x604/+0x62C/+0x654`; `0x08051CD0` не использует переданный object pointer и читает global word через `0x0802BD44`; `0x0804664A` не имеет stores в линейном теле; `0x08020D78` получает interior pointer `object+0x697`, далеко от MSG `+0x5DE`.
 - [x] Подтверждённое ограничение: call inventory стартует от локальных MOVW/MOVT materializations и останавливается на ветвлениях; функции, получающие `0x20014EB8` как входной аргумент в R0/R1, покрыты не полностью.
 - [ ] Следующий шаг: добавить seed-based pointer tracing для известных object-argument functions (`0x0804D190` R1, `0x08048D34` R1, `0x0804CBB0` R1, `0x0804AFC0` R0, `0x0804AF90` R0, `0x0804F454` R0, `0x080539C4` R1, `0x0804B36C` R0). Собирать все callsites с object/interior pointers и potential destination/length, включая switch-case paths. Отдельно разобрать helper `0x08020D78` только если его аргументы/поведение допускают запись.
+
+### Следующий инструментальный шаг: seed-based object argument tracing (2026-12-15)
+
+- [x] `trace_ndtp_msg_writers.py` дополнен seed-based local scans для функций, получающих `0x20014EB8` через R0/R1: `0x0804D190`, `0x08048D34`, `0x0804CBB0`, `0x0804AFC0`, `0x0804AF90`, `0x0804F454`, `0x080539C4`, `0x0804B36C`, `0x0804E714`, `0x08043710`, `0x08034004`.
+- [x] Добавлены отдельные seed scans для всех известных TBH case targets функций `0x0804D190` и `0x08048D34`, сохраняя `R4`/`R5=OBJECT`; собираются calls, writes в MSG и slot/cursor fields.
+- [x] Commit: `f0dfc5511d44165235e99312cc666fa5caee6d34` (`Add seeded pointer traces for NDTP object argument functions`).
+- [x] Actions run №187 / ID `49602295079` запущен на этом commit; последняя проверка `in_progress`, artifact пока отсутствует.
+- [ ] После завершения run №187 изучить seed-based calls и stores. Особо проверить косвенные вызовы и generic setter/copy functions из всех TBH cases; не считать линейный scan исчерпывающим для условных ветвей.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
