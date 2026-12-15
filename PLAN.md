@@ -162,7 +162,14 @@
 - [x] Таблица `0x0805ED4C` содержит 53 записи по 12 байт: string/name pointer `+0`, handler pointer `+4`, match/value `+8`. В ней распознаны параметры `apn`, `ipp`, `gbr`, `odo`, `sim`, `sel`, `bin`, `rver`, `trm`, `swt`, `clsp`, `clean`, `conf`, `nav`, `fil`, `mgt`, `gnss`, `gsmmode`, `ptp`, `pmd`, `per`, `pascor` и короткие ключи.
 - [x] Для всех уникальных handler targets выполнен ограниченный CFG walk (до 120 инструкций). Ни один handler не показал прямого store с displacement >= `0x500`, и ни один не пишет напрямую в `object+0x5DE`; handlers получают `R0=parsed stack buffer`, а не NDTP object pointer. Это делает данную таблицу конфигурационным parser path, а не доказанным MSG producer. Helper/indirect side effects за пределами CFG не исключены.
 - [x] На данный момент callback `0x08053AB0` и обе его диспетчеризации (`0x0805ED4C`, 53 entries; `0x0805D9EC/0x0805DADC`, 60 command entries) не дали прямого writer для `0x20015496`.
-- [ ] Следующий приоритет: проследить три slot callback fields объекта `0x20014EB8` по адресам `object+0x8` (`0x20014EC0`), `object+0x14` (`0x20014ECC`), `object+0x20` (`0x20014ED8`). NDTP task handler `0x08043710` выбирает slot pointer через `[object+0x60]`, затем загружает callback `[slot+8]` и вызывает его через `BLX R1` в `0x0804373A` с `R0=object`. Локальный scan пока не нашёл writers; нужно искать инициализацию, bulk copy, descriptor tables и indirect setters. Это наиболее прямой ещё не закрытый producer path к builder.
+- [x] Следующий slot callback path поставлен в отдельный анализ run №184: проверяются owner state-machine `0x0804D190` и init helpers `0x080539C4`, `0x08048D34`, `0x0804B36C` на записи в object slots `+8/+0x14/+0x20` и cursor fields `+0x60/+0x64`.
+
+### Следующий инструментальный шаг: slot callback writers (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` дополнен CFG traces для owner state-machine `0x0804D190` (до 600 инструкций) и init helpers `0x080539C4`, `0x08048D34`, `0x0804B36C` (до 180 инструкций). Скрипт собирает STR/STM к смещениям `+0x08`, `+0x14`, `+0x20`, `+0x60`, `+0x64` и все call targets.
+- [x] Commit: `27be31657e9ae023537e0633eea6d31e5cdc07fd` (`Trace NDTP task slot callback initialization paths`).
+- [x] Actions run №184 / ID `49598724775` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №184 установить, где и какими значениями инициализируются `[0x20014EC0]`, `[0x20014ECC]`, `[0x20014ED8]`; если stores отсутствуют, проследить bulk copy/descriptor source и все функции, передающие object pointer в setters. Затем разобрать фактический callback target, вызываемый в `0x0804373A`.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
