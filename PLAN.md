@@ -115,7 +115,7 @@
 - [x] Для каждого уникального handler выполнен ограниченный CFG walk (до 120 инструкций), собраны stores с displacement >= `0x500` и calls. В этих локальных CFG не найдено прямого store `[object+0x5DE]`; это не исключает computed pointer, indirect setter, вызванный helper или bulk copy.
 - [x] Найдены важные изменения близких полей: `0x0804B182` (index 7) очищает `[object+0x5C0]` и сбрасывает input-buffer counters; `0x0804B374` (RING) меняет `[object+0x5BA]`; `0x0804B3D6` (index 8) меняет `[object+0x5BC]`; `0x0804B580/0x0804B5AA/0x0804B5EC` управляют HTTP-related полями; `0x0804CBA4` (MISSED_CALL) сбрасывает `[object+0x5BA]`.
 - [x] Обнаружен новый callback setter: command handler `0x08053A88` (table index 23) после вызова `0x080502CC` записывает константный Thumb pointer `0x08053AB1` в `[object+0x5C0]` по `0x08053AA8`. Следовательно, callback field может содержать не только targets из state table; его фактический callback `0x08053AB0` нужно разобрать отдельно.
-- [ ] Следующий шаг: проследить callback `0x08053AB0` (назначается handler-ом `0x08053A88`) и helper `0x080502CC`; установить, какие данные он читает/пишет в объект `0x20014EB8`, особенно MSG `0x20015496`. Затем проверить runtime/state conditions, при которых index 23 handler назначает этот callback и `0x0804B08C` его вызывает.
+- [x] Callback `0x08053AB0` разобран в run №181; его helper side effects вынесены в следующий этап (см. ниже).
 
 ### Следующий инструментальный шаг: command-installed callback (2026-12-15)
 
@@ -131,6 +131,13 @@
 - [x] В ветке, где глобальный byte `0x20013389 == 1`, callback устанавливает его в 2 и вызывает `0x0803AEE2`, затем `0x080536A8`. Это потенциально значимые interprocedural side effects; эти функции ещё не разобраны.
 - [x] В CFG walk callback `0x08053AB0` (до 120 инструкций) не обнаружен direct store с displacement >= `0x500`, в частности не найден direct store в `object+0x5DE`. Это не исключает side effects вызываемых helper-ов и пути за пределами ограниченного CFG.
 - [ ] Следующий шаг: проследить `0x080536A8`, `0x0803AEE2`, `0x08054C40` и setter helper `0x080502CC`; увеличить CFG budget callback-а `0x08053AB0` и проверить, меняют ли эти функции `0x20015496`, `0x20014960` или event flags. Не считать callback исключённым, пока не закрыты его helper calls.
+
+### Следующий инструментальный шаг: callback helper side effects (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` расширен: CFG walk callback `0x08053AB0` увеличен до 300 инструкций; добавлены CFG traces для `0x080536A8`, `0x0803AEE2`, `0x08054C40`, `0x080502CC`, включая stores с displacement >= `0x500` и call targets.
+- [x] Commit: `3b6bb081934a3a379a81334e083866ca763f7c78` (`Trace callback helper side effects and expand callback CFG`).
+- [x] Actions run №182 / ID `49596587633` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №182 проверить, изменяют ли helper-ы MSG `0x20015496`, message code `0x20014960`, event flags или object fields; если helper вызывает ещё indirect targets, проследить их до конечных stores.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
