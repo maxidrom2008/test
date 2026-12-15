@@ -179,6 +179,14 @@
 - [x] Важное ограничение: `0x08048D34` — функция, получающая object pointer в R1 (сохраняет его в R5), но CFG walker остановился на `TBH [PC,R0,LSL#1]` в `0x08048DB0` после `CMP R0,#0x1F`. Следовательно, зафиксированные 35 инструкций не покрывают 32 switch cases; отсутствие slot stores в этом отчёте НЕ является доказательством отсутствия записей в остальных case branches.
 - [x] TBH table расположен с `0x08048DB4`, содержит 32 halfword offsets; targets вычисляются как `table_base + 2*entry`. Примеры targets: case 0 -> `0x08048DF4`, case 1 -> `0x08049186`, case 2 -> `0x08048E0E`, case 3/default -> `0x0804965A`, case 4 -> `0x080491FE`. Полный список и case CFG ещё нужно вывести автоматически.
 - [ ] Следующий шаг: добавить корректное TBH/TBB table traversal в `walk_cfg`, проследить все 32 cases функции `0x08048D34`, дополнительно включить owner/caller `0x0804CBB0` и parser `0x0804AFC0`; искать stores в object slots `+8/+0x14/+0x20`, `+0x5DE`, и indirect calls. Только после этого решать, где инициализируется callback для `0x0804373A`.
+
+### Следующий инструментальный шаг: TBH/TBB-aware slot CFG (2026-12-15)
+
+- [x] `walk_cfg` дополнен поддержкой Thumb `TBH`/`TBB`: считывает таблицу с PC-relative base, определяет число cases из предшествующего `CMP`, вычисляет branch targets и обходит все case blocks. Это устраняет неполноту CFG run №184 для `0x08048D34`.
+- [x] В slot trace добавлены `0x0804CBB0` и `0x0804AFC0`; лимит CFG увеличен до 1000 инструкций для `0x0804D190` и `0x08048D34`.
+- [x] Commit: `a607bd03d56ec77f4a8b3bc9d543128d8fffb4ec` (`Follow Thumb TBH/TBB switch cases in slot initialization trace`).
+- [x] Actions run №185 / ID `49599672413` запущен на этом commit; последняя проверка `in_progress`, artifact пока отсутствует.
+- [ ] После завершения run №185 изучить все TBH case targets функции `0x08048D34`, а также slot stores в `0x0804CBB0/0x0804AFC0`; определить реальные callback pointers в `[0x20014EC0]`, `[0x20014ECC]`, `[0x20014ED8]` и проследить callback, если установлен.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
