@@ -266,6 +266,13 @@
 - [x] Commit: `3afb32a22b4df1f57d889646bce4521b03708e0d` (`Trace indexed MSG helper and all caller argument contexts`).
 - [x] Actions run №190 / ID `49605506208` создан на этом commit; последняя проверка `queued`, artifact пока отсутствует.
 - [ ] После завершения run №190 вычислить фактический effective address всех stores в `0x08055A5C` с учётом входного R1 и значения index из caller `0x08055E44`; проверить пересечение с `0x20015496`.
+
+### Исправление ошибки run №190 (2026-12-15)
+
+- [x] Run №190 / ID `49605506208` завершился `failure` на шаге `Trace NDTP callback registration candidate` (job ID `152760190067`); traceback `trace_ndtp_callback_registration.py:449`, `NameError: immop is not defined`. Предшествующие workflow steps прошли; artifact не создан. Ошибка в новом диагностическом скрипте, не в прошивке.
+- [x] Исправлено извлечение immediate target: вместо несуществующей `immop()` используется поиск `ARM_OP_IMM` в operands. Commit: `ed9b50b3d74f3d1d361455941a568f42858f8a33` (`Fix direct caller target extraction in indexed MSG trace`).
+- [x] Actions run №191 / ID `49606110833` запущен на fix commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №191 проверить helper `0x08055A5C` и caller context `0x08055E44`; установить фактический index и destination stores.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
