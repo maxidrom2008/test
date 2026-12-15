@@ -170,7 +170,7 @@ lines += ["", "## Caller argument provenance", "",
     "", "## Target call-site state(s)", ""]
 if calls:
     for state, ins in calls:
-        r4, r0 = state
+        r4, r0, r1 = state
         lines.append(f"- At 0x{ins.address:08X} ({ins.mnemonic} {ins.op_str}): R4=" +
                      (f"0x{r4:08X}" if r4 is not None else "unknown") +
                      ", R0=" + (f"0x{r0:08X}" if r0 is not None else "unknown"))
