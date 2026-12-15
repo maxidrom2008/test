@@ -200,6 +200,13 @@ for callback in (0x0804AC34, 0x0804AF54, 0x0804AEFC, 0x0804AF72):
     for x in ins:
         if callback <= x.address < callback + 0x50 and x.id:
             lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += ["", "## Other function-pointer handlers in table columns +0x00, +0x0C and +0x10", ""]
+for handler in (0x08041678, 0x08051F8A, 0x08051FAC, 0x08044FBA, 0x08044FAA):
+    lines.append(f"### Handler entry 0x{handler:08X} (fixed 0xA0-byte window)")
+    for x in ins:
+        if handler <= x.address < handler + 0xA0 and x.id:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+
 lines += ["", "## Formatter lower-level helpers", ""]
 for helper_target in (0x0802161E, 0x08021644):
     lines.append(f"### Helper entry 0x{helper_target:08X} (up to 0x60 bytes)")
