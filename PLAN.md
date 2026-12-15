@@ -271,7 +271,7 @@
 
 - [x] Run №190 / ID `49605506208` завершился `failure` на шаге `Trace NDTP callback registration candidate` (job ID `152760190067`); traceback `trace_ndtp_callback_registration.py:449`, `NameError: immop is not defined`. Предшествующие workflow steps прошли; artifact не создан. Ошибка в новом диагностическом скрипте, не в прошивке.
 - [x] Исправлено извлечение immediate target: вместо несуществующей `immop()` используется поиск `ARM_OP_IMM` в operands. Commit: `ed9b50b3d74f3d1d361455941a568f42858f8a33` (`Fix direct caller target extraction in indexed MSG trace`).
-- [x] Actions run №191 / ID `49606110833` запущен на fix commit; последняя проверка `queued`, artifact пока отсутствует.
+- [x] Actions run №191 / ID `49605968435` запущен на fix commit; последняя проверка `queued`, artifact пока отсутствует.
 - [ ] После завершения run №191 проверить helper `0x08055A5C` и caller context `0x08055E44`; установить фактический index и destination stores.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
