@@ -636,3 +636,7 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Найти все writers для callback pointer fields `0x20015478` и `0x20014668`, а также исследовать `0x080337A2`/`0x080337DE`, вызываемые из state-machine setup. Установить реальные callback targets и проверить, записывают ли они `0x20015496`.
 - **Интерпретация:** подтверждено, что MSG поле становится нулевым при reset/init. Это ещё не полная runtime-причина пустого MSG: нужно найти ожидаемый последующий writer/callback и установить, почему он не срабатывает или не пишет поле.
 - **HEX не изменялся.**
+
+- [x] Run №160 / ID `49586838483`, commit `af075426f6322f4ad799ce2de5167f1dacb94785`, job `152693008432` success; artifact `16903740322` скачан в `/mnt/data/gd32f450-analysis-run160.zip`. Отчёт подтвердил load callback pointer `0x08043734: LDR R1,[R0,#8]`, но не зарегистрировал `BLX R1`, потому что symbolic tracker ошибочно очищал R1 на `CBZ R1` (branch operand трактовался как destination).
+- [x] Исправлено: compare/branch/store/BLX инструкции теперь не очищают operand0; commit `0c3e8995727ff01130dd1fc3c76da4518f4ef992`.
+- [ ] Проверить run после commit `0c3e899...`: подтвердить `0x0804373A BLX R1` в отчёте с R0=object, R1=callback loaded from slot+8; далее искать writers для `[object+0x5C0]` и global `[0x200140B0+0x5B8]`.
