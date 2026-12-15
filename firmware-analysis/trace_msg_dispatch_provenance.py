@@ -223,6 +223,9 @@ lines.append("")
 lines += ["", "## All decoded accesses to structure field offset +0x5DE", ""]
 field_refs = []
 for x in ins:
+    # Capstone SKIPDATA pseudo-instructions have no operand detail.
+    if not x.id:
+        continue
     for op in x.operands:
         if op.type == ARM_OP_MEM and op.mem.disp == 0x5DE:
             field_refs.append(x)
