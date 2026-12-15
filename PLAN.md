@@ -467,3 +467,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - Ограничение: это локальная эвристика, не полноценный interprocedural dataflow; indirect calls и pointer storage требуют отдельного анализа.
 
 - Workflow-triggered runs: `49572943140` (script commit, before workflow update), `49572981837` (branch-boundary fix), `49573003127` (workflow includes new step). Проверять результат прежде всего в run `49573003127`; на момент записи runs были `in_progress`.
+
+
+### Исправление падения поиска caller-ов NDTP object (2026-12-15)
+
+- [x] Проверен Actions run №130 / ID `49573003127`, commit `90d7e6ac029db346db012b1037ed89cad3e93c45`: job `152643337425` завершился `failure`; шаги 1–16 успешны, шаг 17 `Trace direct callers receiving NDTP object pointer` упал, последующие шаги и artifact upload пропущены.
+- [x] Точная ошибка: `firmware-analysis/trace_ndtp_object_callers.py:71`, `KeyError: 'r0'`. Таблица `regids` строилась только по Capstone register IDs 1..31, тогда как ID регистров R0–R3 не попадали в этот диапазон. Ошибка в аналитическом скрипте, не в HEX и не в прошивке.
+- [x] Исправлено построение `regids`: диапазон расширен до 1..255 с фильтром пустых имён, чтобы включить архитектурные register IDs R0–R15 и callee-saved регистры Capstone.
+- [x] Исправленный скрипт сохранён отдельным commit; SHA commit: `8e9c9d1abda1dee2068a4d655ea3812538c91c18`.
+- [ ] Проверить Actions run, запущенный этим commit: шаг 17 должен пройти; затем проверить вывод `ndtp-object-callers.md` и полный artifact. Если появится новая ошибка — читать traceback и исправлять по фактической причине.
+- **HEX не изменялся.** Run №130 не создал artifact из-за ошибки; текущий commit меняет только Python-скрипт анализа.
