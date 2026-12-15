@@ -1091,3 +1091,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - Actions runs №200/201 / IDs `49630126588`, `49630489442`, `49630512071` queued/in progress на момент записи; дождаться artifact на последнем HEAD `6f1f72a...` и проверить все calls с destination в NDTP object, особенно диапазоны, пересекающие `0x20015496`.
 - Дополнительный локальный disassembly state block `0x0804D1F0..0x0804DAF0`: прямых stores к `object+0x5DE` нет; call с R0=object к `0x080432E4` только читает object+0x6B4 и выбирает строку для `0x0804E800`; call к `0x0804A7AA` только читает object+0x6B4 и возвращает таблицу. Остальные вызовы получают descriptor/string/value, а не NDTP object.
 - HEX не изменялся.
+
+
+## Результаты interprocedural object/copy scan — run №201 (2026-12-15)
+
+- Actions run №201 / ID `49630512071` завершился `success`; commit `6f1f72ac8db0128f0ce3b23ec9858b95163f76e6`; artifact ID `16921544111`, SHA256 `87677c742e936e5a3d124852d6847b76ab1d5f5b6f9d57708cc2bc5abb46a771`.
+- Новый `ndtp-msg-writers.md` seed scan по всем 22 state targets и четырём task callbacks снова не нашёл ни одной записи в MSG `0x20015496`, ни в task slot/cursor/callback fields, ни в соседние tracked descriptor fields. Direct +0x5DE operands остаются только read `0x08034032` и write `0x0803F04C`.
+- Target-specific helper ABI scan (memcpy R0/R1/R2, memset R0/R1, bounded formatter R0/R1, formatter R0/R1/R2/R3) не выявил known write-helper destination внутри NDTP object, который пересекает +0x5DE. `0x08020D78` memcpy call из `0x0802BF5E` получает source object+0x697 в R1, destination R0 не восстановлен как NDTP pointer; это не подтверждённая запись в NDTP.
+- Вызовы с R0=NDTP object из global state targets: `0x080432E4` только читает object+0x6B4 и выбирает строку для modem TX; `0x0804A7AA` только читает object+0x6B4/возвращает таблицу. Прямых writers MSG в этих путях нет.
+- Дополнительная связь event-handler: `0x0804F492` сравнивает `[0x20014E58+0x20]` с первым word `[0x2001DF58]`; при совпадении вызывает `0x0803EBF0`, где hardcoded R8=`0x2001DF58`, и store `0x0803F04C` пишет byte в event-object+0x5DE=`0x2001E536`. Это показывает owner-gated event path, но ещё не доказывает, что owner pointer равен NDTP base `0x20014EB8` или что event object передаёт поле в NDTP object.
+- Для проверки этой связи добавлены targets `0x0804F492`, `0x0803EBF0`, `0x08035A72` в `trace_ndtp_candidate_callees.py`. Commit `0232a844f625ae4e80ef41d194e457619133a111`; Actions run №202 / ID `49631470281` queued.
+- Следующий шаг: восстановить writer/initializer глобального owner pointer `0x20014E78` и первого word event object `0x2001DF58`; установить, равны ли они `0x20014EB8` или другому context. Затем проверить, есть ли отдельный copy/event handoff от `0x2001E536` к NDTP MSG `0x20015496`. HEX не изменялся.
