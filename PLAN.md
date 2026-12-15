@@ -1137,3 +1137,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - `0x0802C8CC` проверяет bit0 global `0x20013C78+0x15`; initializer `0x08058EBC` устанавливает его в 1. При включённом scheduler callback он вызывает `0x0803BF06`, который устанавливает event flag `0x2001EFD1=1`.
 - Этот flag ведёт в `0x0803EBF0` sentinel branch: selector `0x20014960` устанавливается в 31 (`0x0803EF6E`), а MSG writer пропускает store, поскольку `31>28`. Поэтому статически восстановлена полная потенциальная цепочка: config key `i=1` -> enable +3A8/+3A9 -> scheduler invokes `0x0802C8CC` -> event flag=1 -> selector=31 -> skip `0x0803F04C` -> MSG остаётся прежним.
 - Это объясняет пустой MSG для данного активного режима, но пока не доказано, что key `i` загружен/установлен в 1 на целевом устройстве. Следующий шаг — найти источник/loader значения `i` и все writes в `0x20017A68` (второй sentinel path selector=30), затем определить фактическое условие, которое срабатывает в пользовательском сценарии. Actions run №204 / ID `49634227554` queued для расширенного callee trace. HEX не изменялся.
+
+
+## Источник sentinel selector=30: RECEIVE parser callback (2026-12-15)
+
+- `0x0804AFC0` — line-oriented input parser: R4=input context object, R5=stream; `R8=0x0805D9EC` string table, handler table base `0x0805DADC`; при совпадении строки вызывает handler `[0x0805DADC + 4*index]` с R0=R4.
+- Index 7 string pointer `0x0806197F` указывает на ASCII `RECEIVE`; соответствующий handler pointer в `0x0805DAF8` — `0x0804B183` (entry `0x0804B182`). Это подтверждено разбором обеих таблиц: index 7 name=`RECEIVE`, handler=`0x0804B182`.
+- `0x0804B182` читает input context fields +0x138/+0x13C, normalizes them, и при нужной ветке устанавливает callback `0x0804B1FD` в global parser object `0x200140B0+0x5C0` (store `0x0804B1E6`).
+- Callback `0x0804B1FC` читает второй символ строки по указателю из input context+0x13C; вычисляет `global[0x20017A68] = (char[1] == '1')`. Затем разбирает числовую часть и может вызывать `0x0804ACAE`.
+- NDTP state function `0x0802C80E` проверяет этот global flag и NDTP `object+0x5BA`: если flag nonzero и `object+0x5BA<=1`, очищает flag, записывает selector 30 в `0x20014960` и вызывает `0x08042728/0x0804ACAE`. Поскольку 30>28, writer `0x0803F04C` пропускает обновление MSG `0x20015496`.
+- Таким образом, второй конкретный путь пустого MSG: input parser получает строку `RECEIVE`, callback видит второй символ `'1'` -> flag `0x20017A68=1` -> NDTP state `+0x5BA<=1` -> selector=30 -> store MSG skipped. Это уже точная статическая цепочка от входного сообщения до sentinel, но runtime-содержимое `RECEIVE` и значение `+0x5BA` на плате неизвестны.
+- Следующий шаг: проверить `0x08054236`/другие writers NDTP `+0x5BA` и выяснить, когда state переходит из 0/1 в 3; проследить, откуда приходит `RECEIVE` payload и в какой ветке устанавливается callback B1FC. HEX не изменялся.
