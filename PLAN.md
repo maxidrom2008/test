@@ -209,7 +209,7 @@
 - [x] По 51 локальному OBJECT/FIELD materialization скрипт нашёл 9 calls, где R0-R3 содержат object/interior pointer. Ни одного computed store, пересекающего `0x20015496`, и ни одного literal load OBJECT/FIELD не найдено.
 - [x] Классифицированы кандидаты: `0x0802C56A` и `0x08033F70` только очищают halfword по переданному `object+0x1B8`; `0x0804F454` записывает sentinels в `object+0x604/+0x62C/+0x654`; `0x08051CD0` не использует переданный object pointer и читает global word через `0x0802BD44`; `0x0804664A` не имеет stores в линейном теле; `0x08020D78` получает interior pointer `object+0x697`, далеко от MSG `+0x5DE`.
 - [x] Подтверждённое ограничение: call inventory стартует от локальных MOVW/MOVT materializations и останавливается на ветвлениях; функции, получающие `0x20014EB8` как входной аргумент в R0/R1, покрыты не полностью.
-- [ ] Следующий шаг: добавить seed-based pointer tracing для известных object-argument functions (`0x0804D190` R1, `0x08048D34` R1, `0x0804CBB0` R1, `0x0804AFC0` R0, `0x0804AF90` R0, `0x0804F454` R0, `0x080539C4` R1, `0x0804B36C` R0). Собирать все callsites с object/interior pointers и potential destination/length, включая switch-case paths. Отдельно разобрать helper `0x08020D78` только если его аргументы/поведение допускают запись.
+- [x] Seed-based pointer tracing добавлен в commit `f0dfc5511d44165235e99312cc666fa5caee6d34`; результат проверяется в Actions run №187.
 
 ### Следующий инструментальный шаг: seed-based object argument tracing (2026-12-15)
 
