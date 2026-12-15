@@ -176,6 +176,50 @@ else:
     lines.append("- No direct immediate call/jump reference found; task handler may be reached through an indirect call or scheduler table.")
     lines.append("")
 lines += ["## Event-handler entry contexts and NDTP task/builder", ""]
+# Trace the direct caller of the owner function that supplies R4 to
+# 0x08043710. At 0x0804CBB0, R4 is copied from incoming R0.
+lines += ["", "## Caller of the NDTP task-handler owner function", ""]
+owner_entry = 0x0804CBB0
+owner_callers = []
+for x in ins:
+    if x.id and (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)):
+        for op in x.operands:
+            if op.type == ARM_OP_IMM and (op.imm & ~1) == owner_entry:
+                owner_callers.append(x.address)
+lines.append(f"### Direct callers of 0x{owner_entry:08X}")
+lines.extend([f"- 0x{a:08X}" for a in owner_callers] or ["- No direct caller found"])
+for callsite in owner_callers:
+    lines.append(f"### Caller context around 0x{callsite:08X} (-0x180..+0x40)")
+    for x in ins:
+        if callsite - 0x180 <= x.address < callsite + 0x40:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    candidates = [
+        x for x in ins
+        if callsite - 0x180 <= x.address < callsite
+        and x.mnemonic in ("push", "push.w", "stmdb", "stmdb.w")
+    ]
+    lines.append("### Candidate prologues before this callsite (heuristic)")
+    for p in candidates[-12:]:
+        incoming = []
+        for y in ins:
+            if y.address >= p.address:
+                break
+            if y.id and (y.group(CS_GRP_CALL) or y.group(CS_GRP_JUMP)):
+                for op in y.operands:
+                    if op.type == ARM_OP_IMM and (op.imm & ~1) == p.address:
+                        incoming.append(y.address)
+        lines.append(f"- 0x{p.address:08X}: {p.mnemonic} {p.op_str}; direct incoming: " +
+                     (", ".join(f"0x{a:08X}" for a in incoming) if incoming else "none found"))
+        for y in ins:
+            if p.address < y.address <= p.address + 0x20:
+                lines.append(f"  - 0x{y.address:08X}: {y.mnemonic} {y.op_str}")
+    lines.append("")
+lines.append("### Owner function entry 0x0804CBB0..0x0804CBF0")
+for x in ins:
+    if 0x0804CBB0 <= x.address < 0x0804CBF0:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines.append("")
+
 for lo, hi, label in [
     (0x08035A60, 0x08035AB0, "direct branch into event handler from 0x08035A8E"),
     (0x0804F4C0, 0x0804F540, "direct branch into event handler from 0x0804F4FC"),
