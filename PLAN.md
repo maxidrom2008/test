@@ -201,7 +201,15 @@
 - [x] `trace_ndtp_msg_writers.py` расширен: при каждом локальном `MOVW/MOVT` materialization объекта `0x20014EB8` скрипт теперь отслеживает calls, в которых R0-R3 содержат object/interior pointer, и отдельно помечает потенциальный bounded write, диапазон которого пересекает MSG `0x20015496`.
 - [x] Commit: `e373eb1da975433ea3b82d412da46ee05c7bae19` (`Trace calls receiving NDTP object and interior pointers`).
 - [x] Actions run №186 / ID `49601174518` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
-- [ ] После завершения run №186 изучить call inventory и выделить generic copy/setter/formatter helpers с destination внутри object. Для каждого кандидата восстановить аргументы и проверить, может ли длина/операция затронуть `object+0x5DE` или callback slots `+8/+0x14/+0x20`.
+- [x] Run №186 call inventory изучен: найдено 9 вызовов с object/interior pointers, но ни один не является подтверждённой bulk-copy записью в MSG. Следующий проход добавляет seeds для функций, получающих object pointer через входные аргументы, поскольку materialization-only scan их не покрывает.
+
+### Результаты interprocedural pointer-call run №186 (2026-12-15)
+
+- [x] Run №186 / ID `49601174518` завершился `success`; job ID `152744592343`, все шаги успешны. Artifact ID `16908599888`, SHA-256 `d3b9aa0e644e7083a35b805dcd26ff998582eaf5a4ae17287788aa34812191de`, распакован в `/tmp/fw186`; прочитан `ndtp-msg-writers.md`.
+- [x] По 51 локальному OBJECT/FIELD materialization скрипт нашёл 9 calls, где R0-R3 содержат object/interior pointer. Ни одного computed store, пересекающего `0x20015496`, и ни одного literal load OBJECT/FIELD не найдено.
+- [x] Классифицированы кандидаты: `0x0802C56A` и `0x08033F70` только очищают halfword по переданному `object+0x1B8`; `0x0804F454` записывает sentinels в `object+0x604/+0x62C/+0x654`; `0x08051CD0` не использует переданный object pointer и читает global word через `0x0802BD44`; `0x0804664A` не имеет stores в линейном теле; `0x08020D78` получает interior pointer `object+0x697`, далеко от MSG `+0x5DE`.
+- [x] Подтверждённое ограничение: call inventory стартует от локальных MOVW/MOVT materializations и останавливается на ветвлениях; функции, получающие `0x20014EB8` как входной аргумент в R0/R1, покрыты не полностью.
+- [ ] Следующий шаг: добавить seed-based pointer tracing для известных object-argument functions (`0x0804D190` R1, `0x08048D34` R1, `0x0804CBB0` R1, `0x0804AFC0` R0, `0x0804AF90` R0, `0x0804F454` R0, `0x080539C4` R1, `0x0804B36C` R0). Собирать все callsites с object/interior pointers и potential destination/length, включая switch-case paths. Отдельно разобрать helper `0x08020D78` только если его аргументы/поведение допускают запись.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
