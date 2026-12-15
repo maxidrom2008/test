@@ -3,12 +3,13 @@
 from pathlib import Path
 from intelhex import IntelHex
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL
+from capstone.arm import ARM_CC_AL, ARM_CC_INVALID
 from capstone.arm import ARM_OP_IMM, ARM_OP_MEM
 
 ROOT=Path("firmware-analysis")
 HEX=ROOT/"ASN_GD32F450_rev95_2026-11-09.hex"
 OUT=ROOT/"ndtp-candidate-callees.md"
-TARGETS=(0x08020F0A,0x08020F4E,0x0802C56A,0x080337A2,0x080337DE,0x08033F70,0x08047238,0x0804AFC0,0x0804AF90,0x0804B400,0x0804F454,0x0804664A,0x08051CD0)
+TARGETS=(0x08020F0A,0x08020F4E,0x0802C56A,0x0802E6E0,0x0802E6EC,0x080337A2,0x080337DE,0x08033F70,0x08047238,0x08048D08,0x08048D1E,0x0804AFC0,0x0804AF90,0x0804B400,0x0804F454,0x0804664A,0x08051CD0)
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True; md.skipdata=True
 ih=IntelHex(str(HEX)); mem={a:ih[a] for a in ih.addresses()}
 flash=sorted(a for a in mem if 0x08000000<=a<0x09000000)
@@ -30,7 +31,7 @@ def imm(x):
     return next((o.imm&0xFFFFFFFF for o in x.operands if o.type==ARM_OP_IMM),None)
 def is_return(x):
     m=x.mnemonic.lower()
-    return (m=="bx" and x.op_str.strip().lower()=="lr") or (m.startswith("pop") and "pc" in x.op_str.lower()) or (m=="mov" and x.op_str.strip().lower()=="pc, lr")
+    return (m=="bx" and x.op_str.strip().lower()=="lr") or (m.startswith("pop") and "pc" in x.op_str.lower() and x.cc in (ARM_CC_AL, ARM_CC_INVALID)) or (m=="mov" and x.op_str.strip().lower()=="pc, lr")
 
 lines=["# NDTP candidate callee inspection","",
        f"- Firmware: {HEX.name}",
