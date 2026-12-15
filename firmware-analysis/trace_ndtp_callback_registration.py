@@ -332,6 +332,57 @@ for helper_target in (0x080536A8, 0x0803AEE2, 0x08054C40, 0x080502CC):
     lines.append("Entry/CFG instructions:")
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in helper_body[:100]])
 
+lines += ["", "## Secondary callback dispatch table 0x0805ED4C (53 entries, stride 0x0C)", ""]
+SECONDARY_TABLE = 0x0805ED4C
+SECONDARY_COUNT = 53
+secondary_targets = {}
+for idx in range(SECONDARY_COUNT):
+    base = SECONDARY_TABLE + idx * 0x0C
+    np = word(base)
+    hp = word(base + 4)
+    match = word(base + 8)
+    name = ""
+    if np:
+        p = np & ~1
+        raw = bytearray()
+        for a in range(p, p + 64):
+            if a not in mem or mem[a] == 0:
+                break
+            raw.append(mem[a])
+        name = raw.decode("ascii", errors="replace")
+    entry = (hp & ~1) if hp else 0
+    lines.append(f"- index {idx:02d}: name_ptr=0x{np:08X} name={name!r}; handler_ptr=0x{hp:08X}; match=0x{match:08X}; entry=0x{entry:08X}")
+    if entry:
+        secondary_targets.setdefault(entry, []).append(idx)
+
+lines += ["", "## Secondary callback handler CFG summaries (R0 is parsed stack buffer)", ""]
+for entry, indices in sorted(secondary_targets.items()):
+    body = walk_cfg(entry, limit=120)
+    stores = []
+    calls = []
+    msg_stores = []
+    for x in body:
+        if x.group(CS_GRP_CALL):
+            calls.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        if x.mnemonic.lower().startswith(("str","stm")):
+            for op in x.operands:
+                if op.type == ARM_OP_MEM:
+                    if op.mem.disp >= 0x500:
+                        stores.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+                    if op.mem.disp == 0x5DE:
+                        msg_stores.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append(f"### Handler 0x{entry:08X}; table indices {indices}; decoded CFG instructions={len(body)}")
+    if msg_stores:
+        lines.append("**DIRECT +0x5DE STORE CANDIDATE**")
+    lines.append("Stores with displacement >= 0x500:")
+    lines.extend([f"- {s}" for s in stores] or ["- none"])
+    lines.append("Calls:")
+    lines.extend([f"- {s}" for s in calls] or ["- none"])
+    lines.append("Entry instructions:")
+    lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in body[:20]])
+    if msg_stores:
+        lines.extend([f"- MSG store: {s}" for s in msg_stores])
+
 lines += ["", "## Command handler CFG summaries", ""]
 for entry, indices in sorted(cmd_targets.items()):
     body = walk_cfg(entry)
