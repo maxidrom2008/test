@@ -111,6 +111,86 @@ for i,x in enumerate(ins):
         if y.group(CS_GRP_CALL):
             for r in ("r0","r1","r2","r3","r12","lr"): regs.pop(r,None)
         if y.group(CS_GRP_JUMP): break
+# Seed functions that receive OBJECT through their ABI argument registers.
+seed_calls=set()
+seed_stores=set()
+seed_slot_stores=set()
+by_addr={x.address:i for i,x in enumerate(ins) if x.id}
+def scan_seed(start, initial, label, max_count=240):
+    idx=by_addr.get(start)
+    if idx is None:
+        return
+    regs=dict(initial)
+    for y in ins[idx:idx+max_count]:
+        if not y.id:
+            continue
+        m=y.mnemonic.lower()
+        if y.group(CS_GRP_CALL):
+            args=tuple(regs.get(r) for r in ("r0","r1","r2","r3"))
+            if any(isinstance(v,int) and OBJECT <= v < OBJECT+0x1000 for v in args):
+                seed_calls.add((y.address,immop(y),args,label))
+            if isinstance(args[0],int) and isinstance(args[1],int) and args[0] <= FIELD < args[0]+max(0,args[1]):
+                seed_calls.add((y.address,immop(y),args,label))
+        if is_store(y):
+            ea=mem_ea(y,regs)
+            if ea is not None:
+                if ea <= FIELD < ea+4:
+                    seed_stores.add((y.address,ea,y.mnemonic,y.op_str,label))
+                if ea in (OBJECT+0x8,OBJECT+0x14,OBJECT+0x20,OBJECT+0x60,OBJECT+0x64):
+                    seed_slot_stores.add((y.address,ea,y.mnemonic,y.op_str,label))
+        ops=y.operands
+        if ops and ops[0].type==ARM_OP_REG:
+            d=rn(ops[0].reg)
+            val=None
+            if m.startswith("mov") and len(ops)>1 and ops[1].type==ARM_OP_REG:
+                val=regs.get(rn(ops[1].reg))
+            elif m.startswith(("add","sub")) and len(ops)>=3 and ops[1].type==ARM_OP_REG:
+                base=regs.get(rn(ops[1].reg))
+                amount=next((o.imm for o in ops[2:] if o.type==ARM_OP_IMM),None)
+                if base is not None and amount is not None:
+                    val=(base+amount if m.startswith("add") else base-amount)&0xFFFFFFFF
+            if val is not None:
+                regs[d]=val
+            elif d in regs:
+                regs.pop(d,None)
+        if y.group(CS_GRP_CALL):
+            for r in ("r0","r1","r2","r3","r12","lr"):
+                regs.pop(r,None)
+        if y.group(CS_GRP_JUMP):
+            conditional=m.startswith(("beq","bne","bhi","blo","bhs","bls","bgt","blt","bge","ble","bpl","bmi","bvc","bvs","cbz","cbnz"))
+            if not conditional:
+                break
+        if m in ("bx","pop") and ("lr" in y.op_str or "pc" in y.op_str):
+            break
+
+seed_functions = {
+    0x0804D190: ({"r1":OBJECT}, "owner state machine R1=OBJECT"),
+    0x08048D34: ({"r1":OBJECT}, "state machine R1=OBJECT"),
+    0x0804CBB0: ({"r1":OBJECT,"r0":0x20015598}, "object constructor R1=OBJECT"),
+    0x0804AFC0: ({"r0":OBJECT,"r1":0x20000078}, "input parser R0=OBJECT"),
+    0x0804AF90: ({"r0":OBJECT}, "object initializer R0=OBJECT"),
+    0x0804F454: ({"r0":OBJECT}, "sentinel initializer R0=OBJECT"),
+    0x080539C4: ({"r1":OBJECT,"r0":0x2001EFCC}, "callback initializer R1=OBJECT"),
+    0x0804B36C: ({"r0":OBJECT}, "object state initializer R0=OBJECT"),
+    0x0804E714: ({"r1":OBJECT}, "callback table registrar R1=OBJECT"),
+    0x08043710: ({"r0":OBJECT}, "NDTP task handler R0=OBJECT"),
+    0x08034004: ({"r0":OBJECT}, "NDTP builder R0=OBJECT"),
+}
+for start, (initial,label) in seed_functions.items():
+    scan_seed(start,initial,label)
+
+# Walk known TBH case blocks while preserving the object register established by the owner.
+for table_base,count,reg,label in (
+    (0x0804D3C8,8,"r4","0x0804D190 TBH"),
+    (0x0804E414,6,"r4","0x0804D190 TBH"),
+    (0x08048DB4,32,"r5","0x08048D34 TBH"),
+    (0x080498B6,10,"r5","0x08048D34 TBH"),
+):
+    for idx in range(count):
+        off=mem.get(table_base+2*idx,0)|(mem.get(table_base+2*idx+1,0)<<8)
+        target=table_base+2*off
+        scan_seed(target,{reg:OBJECT},f"{label} case {idx}",max_count=180)
+
 for a,ea,m,op,origin in sorted(candidates):
     lines.append(f"- store 0x{a:08X}: {m} {op}; effective range begins 0x{ea:08X}; pointer materialized at 0x{origin:08X}")
 if not candidates: lines.append("- No computed store overlapping 0x20015496 found in local traces.")
@@ -123,6 +203,20 @@ for a,target,args,origin in sorted(call_candidates):
     target_text = f"0x{target:08X}" if target is not None else "indirect"
     lines.append(f"- 0x{a:08X} -> {target_text}; R0-R3=" + ", ".join(describe(v) for v in args) + f"; object materialized at 0x{origin:08X}")
 if not call_candidates: lines.append("- none in local materialization traces.")
+
+lines += ["", "## Seeded object-argument call inventory", ""]
+for a,target,args,label in sorted(seed_calls):
+    def describe_seed(v):
+        if isinstance(v,int) and OBJECT <= v < OBJECT+0x1000:
+            return f"object+0x{v-OBJECT:X} (0x{v:08X})"
+        return str(v)
+    target_text=f"0x{target:08X}" if target is not None else "indirect"
+    lines.append(f"- 0x{a:08X} -> {target_text}; R0-R3=" + ", ".join(describe_seed(v) for v in args) + f"; seed={label}")
+if not seed_calls: lines.append("- none")
+lines.append("Stores into MSG field or task slot/cursor fields from seeded paths:")
+for a,ea,m,op,label in sorted(seed_stores | seed_slot_stores):
+    lines.append(f"- 0x{a:08X}: {m} {op}; effective address 0x{ea:08X}; seed={label}")
+if not seed_stores and not seed_slot_stores: lines.append("- none")
 
 lines += ["","## Literal loads containing OBJECT/FIELD",""]
 literal_hits=[]
