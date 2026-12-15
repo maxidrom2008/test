@@ -988,3 +988,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Глобальный dispatch pointer `0x200160D0` читается в `0x0804E720`; при ненулевом значении выполняется `MOV PC,R0`. Run №194 нашёл один store через локально материализованный R8 (`0x0804E740`), но линейная эвристика обрывается на indirect branch и не является исчерпывающим списком writers. Не трактовать этот единственный результат как полный global XREF.
 - [x] Исходный HEX не изменён; artifact содержит отдельный ранее существовавший FIXED HEX. Это статический анализ, не runtime-проверка платы.
 - [ ] Следующий шаг: проследить все функции, получающие NDTP object/interior pointer, на generic copy/format/setter calls с вычислением фактического destination range; отдельно проверить object+0x5DE и bulk writes, включая вызовы из owner/state-machine path. Не объединять event-handler object `0x2001DF58` с NDTP object `0x20014EB8`. После этого проверить возможные writers через startup/descriptor initialization и только затем выбирать минимальный патч.
+
+
+### Расширение object-field XREF scan после run №194 (2026-12-15)
+
+- [x] В `firmware-analysis/trace_ndtp_msg_writers.py` расширен локальный materialization scan: теперь он отдельно собирает stores в NDTP object fields `+0x08/+0x14/+0x20/+0x60/+0x64/+0x5C0`, а не только stores, пересекающие MSG. Тот же список offsets применяется к seeded object-argument traces.
+- [x] Commit: `87808186caae6a006dc0f9780ef9e01fce5740e7` (`Expand NDTP object field write provenance scan`).
+- [ ] Новый Actions run пока не появился: commit создан через GitHub connector, а push с использованием app token не запускает workflow автоматически. Скрипт ещё не исполнен на Actions; нельзя приписывать ему результаты. Для проверки требуется ручной `workflow_dispatch` или следующий обычный push в `firmware-analysis/**`.
+- [ ] После запуска сравнить новые stores в `+0x08/+0x14/+0x20` (callback slots), `+0x60/+0x64` (slot cursor/state), `+0x5C0` (object callback) с предыдущими CFG findings. Затем проследить любые новые helper calls, которые получают object/interior pointers, и вычислить фактические write ranges относительно MSG `0x20015496`.
