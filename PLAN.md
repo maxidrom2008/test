@@ -273,6 +273,13 @@
 - [x] Исправлено извлечение immediate target: вместо несуществующей `immop()` используется поиск `ARM_OP_IMM` в operands. Commit: `ed9b50b3d74f3d1d361455941a568f42858f8a33` (`Fix direct caller target extraction in indexed MSG trace`).
 - [x] Actions run №191 / ID `49605968435` запущен на fix commit; последняя проверка `queued`, artifact пока отсутствует.
 - [ ] После завершения run №191 проверить helper `0x08055A5C` и caller context `0x08055E44`; установить фактический index и destination stores.
+
+### Исправление SKIPDATA ошибки run №191 (2026-12-15)
+
+- [x] Run №191 / ID `49605968435` завершился `failure` на том же шаге `Trace NDTP callback registration candidate` (job ID `152761862680`); `capstone.CsError: Information irrelevant for 'data' instruction in SKIPDATA mode (CS_ERR_SKIPDATA)` на line 449 при вызове `x.group()` для SKIPDATA pseudo-instruction.
+- [x] Добавлен guard `if not x.id: continue` перед чтением instruction groups/operands; это тот же класс защиты, который ранее применялся в других Capstone scans. Commit: `255d981553320edef0b15a6de849fbbf81f50a2e` (`Skip Capstone data pseudo-instructions in caller scan`).
+- [x] Actions run №192 / ID `49606481139` создан на fix commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №192 изучить `0x08055A5C` и caller context `0x08055E44`; восстановить effective address записей и фактический index.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
