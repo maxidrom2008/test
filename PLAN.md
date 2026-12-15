@@ -621,4 +621,7 @@ Workflow запускается при изменениях в `firmware-analysi
 - **HEX не изменялся.**
 
 - [x] Slot scanner upgraded to track local memory state across `[object+0x60]` store/load and to record calls where R0-R3 carry symbolic `object+12*index` slot pointers or callback values; added a seed for the proven handler callback path. Commit `17809f862b8fbf5a65d18bc8a70bc147be7b02b8`.
-- [ ] Проверить новый run после commit `17809f862...`; убедиться, что отчёт показывает загрузку `[slot+8]` и косвенный `BLX R1`, а также перечисляет любые calls, получающие slot pointer. Затем CFG-проверить setter/copy callees.
+- [x] Run №158 / ID `49586427806`, commit `17809f862b8fbf5a65d18bc8a70bc147be7b02b8`, job `152689433902` success, artifact `16901733568`. Отчёт не показал callback load/call, потому что seed `0x08043710` был описан в MEMORY_SEEDS, но отсутствовал в SEEDS — сканер не запускал handler context. Это дефект тестового покрытия, не отрицательный результат.
+
+- [x] Добавлен seed handler `0x08043710` с R0=`0x20014EB8`, чтобы переносить известный slot pointer из memory seed `[object+0x60]` и обнаружить LDR `[slot+8]`/BLX. Commit `af075426f6322f4ad799ce2de5167f1dacb94785`.
+- [ ] Проверить новый run после commit `af075426...`; проверить callback load/call и выяснить, можно ли установить target или остаётся indirect.
