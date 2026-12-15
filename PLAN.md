@@ -1204,3 +1204,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - Predicate `0x08039F84` возвращает true для TIME mode >=4. Он используется NDTP state paths `0x0804CE9C`, `0x0804DDE8`, `0x0804DE52`; при mode>=4 код входит в modem-time branch и отправляет AT-команды `AT+CTZU=1` (`0x08061EE7`) и `AT+CCLK?` (`0x08061F3F`). Это подтверждает, что modes 4..7 включают cellular/modem time handling.
 - Predicate `0x08039FA0` вычисляет mask `0x63 >> (mode-1)` для modes1..7; он выделяет modes 1,2,6,7. Точные значения/источники для каждого режима пока не назначены; не интерпретировать их как GPS/NTP без дополнительных callers.
 - Практическая проверка без патча: получить текущий status `!TIME`/config `time_set` и проверить значение. `0` или `3` блокируют RTC-driven event generation; `4..7` активируют modem-time handling; для `1/2` event path включается, но точная семантика режима требует дополнительного анализа. HEX не изменялся.
+
+
+## Уточнение selector decision внутри `0x0803EBF0`
+
+- Event handler `0x0803EBF0` сам формирует/проверяет selector перед MSG store. В ветке `0x0803EF02..0x0803EF24` при `0x2001EFD1==1` flag очищается и в `0x20014960` записывается 31; далее эта ветка уходит к завершению без валидного MSG store. В другой ветке `0x0803EF3A..0x0803EF58` устанавливаются selectors 10 или 16 в зависимости от event-object fields; `0x0803EF6E` повторно устанавливает 31 при активном flag.
+- В ветке `0x0803F01A..0x0803F056` проверяется selector `<=0x1C`; только тогда выполняется `strb [0x20014EB8+0x5DE]` в `0x0803F04C`. Это окончательно подтверждает, что пустой MSG может быть следствием selector=0/старого значения либо sentinel31/30, а не отсутствия самого store instruction.
+- `TIME mode` влияет на запуск event handler через RTC change flag; selector choice внутри handler дополнительно зависит от event-object state и timeout/config flags. Следующий анализ — восстановить, какой event-object field/selector path соответствует ожидаемому пакету, и связать его с конкретным входным событием. HEX не изменялся.
