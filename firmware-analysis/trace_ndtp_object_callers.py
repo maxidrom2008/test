@@ -29,6 +29,7 @@ ins = []
 for start, end in runs:
     ins.extend(md.disasm(bytes(mem[a] for a in range(start, end)), start))
 ins.sort(key=lambda x: x.address)
+ins_by_addr = {x.address: x for x in ins if x.id}
 regids = {md.reg_name(i): i for i in range(1, 256) if md.reg_name(i)}
 
 
@@ -134,19 +135,19 @@ for i, inst in enumerate(ins):
             conditional = (m.startswith(("cbz", "cbnz")) or
                            y.cc not in (ARM_CC_AL, ARM_CC_INVALID))
             if not conditional:
-                # A direct unconditional branch may be a tail-call. Record it
-                # as a candidate when the verified object pointer is in R0-R3.
+                # Treat an unconditional direct branch as a tail-call only
+                # when its target begins with a recognizable PUSH/STMDB prologue.
                 args = [regs.get(regids.get(f"r{k}", -1)) for k in range(4)]
-                if 0x20014EB8 in args:
-                    target = imm(y)
+                target = imm(y)
+                target_ins = ins_by_addr.get(target & ~1) if target is not None else None
+                has_prologue = (target_ins is not None and
+                                target_ins.mnemonic.lower().startswith(("push", "stmdb")))
+                if 0x20014EB8 in args and has_prologue:
                     key = (y.address, target, tuple(args))
                     if key not in tail_found:
                         tail_found.add(key)
-                        lines.append(
-                            f"## Tail branch 0x{y.address:08X} -> " +
-                            (f"0x{target & ~1:08X}" if target is not None else "indirect")
-                        )
-                        lines.append("- Candidate tail-call args R0-R3 = " +
+                        lines.append(f"## Tail-call candidate 0x{y.address:08X} -> 0x{target & ~1:08X}")
+                        lines.append("- Target has a decoded PUSH/STMDB prologue; args R0-R3 = " +
                                      ", ".join("—" if value is None else f"0x{value:08X}" for value in args))
                         for z in ins[max(0, match - 2):ins.index(y) + 1]:
                             if inst.address <= z.address <= y.address:
