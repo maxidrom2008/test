@@ -288,7 +288,14 @@
 - [x] Для прямого caller `0x0804E98C` index=1, поэтому destination helper-а `OBJECT+0xD0+0x1C` не пересекает MSG. Для `0x08041FA8` index=64, destination `R0+0x7D0`, также не совпадает с `OBJECT+0x5DE` при base=OBJECT.
 - [x] Caller `0x08041FD0` принимает base в R0 и index в R1; маскирует index до 7 бит, вычисляет entry `R0 + index*0x1C`, проверяет поля `+0xDC` и `+0xD4`, и только при выполнении divisibility condition вызывает `0x08055CD2` с тем же R0/R1. Фактический caller-ы `0x08041FD0`, base pointer и runtime index ещё не восстановлены.
 - [x] Helper `0x08055A5C` имеет 101 CFG-инструкцию. Он читает заголовок по R1, использует nibble из `[R1]` для выбора descriptor из таблицы `[R0+0x10 + nibble*4 +0xC]`, читает поля `[R1+4]` и `[R1+0xC]`, затем вызывает `0x08055C0C`. В напечатанных первых 24 инструкциях нет записи в MSG; CFG summary не вывел stores с displacement >= `0x500`, но полное тело и динамические stores не распечатаны, поэтому вывод о записи в +0x22 пока невозможен.
-- [ ] Следующий шаг: вывести все 101 инструкции helper `0x08055A5C`, CFG и stores helper-а `0x08055C0C`; восстановить callers функции `0x08041FD0` и проверить, может ли она получить `R0=0x20014EB8`, `R1=45`. Только если это подтверждается, считать индексированную запись потенциальным writer-ом `0x20015496`.
+- [x] Полное тело helper `0x08055A5C`, helper `0x08055C0C` и callers `0x08041FD0/0x08041F92` добавлены в run №193.
+
+### Следующий инструментальный шаг: полный indexed writer helper и index providers (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` теперь печатает все инструкции helper-ов `0x08055A5C` и `0x08055C0C`, все их STR/STM stores (включая малые offsets), а также прямые caller contexts для `0x08055CD2`, `0x08055A5C`, `0x08041FD0`, `0x08041F92`.
+- [x] Commit: `06c5a5b68417ae401b91851370bdb69559085520` (`Print full indexed writer helper and trace index-provider callers`).
+- [x] Actions run №193 / ID `49607354151` создан на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №193 установить все memory writes helper-а `0x08055A5C` и `0x08055C0C`; проследить callers `0x08041FD0` и доказать/опровергнуть передачу `R0=0x20014EB8`, `R1=45`.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
