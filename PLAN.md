@@ -243,7 +243,7 @@
 - [x] State handlers обновляют другие поля: в частности `object+0x5BA`, `object+0x5BC`, `object+0x60`, а также `object+0x178`, `+0x6BC/+0x6BD`. Это state/slot status, не MSG.
 - [x] Ключевой state path `0x0804D6FE/0x0804D70A/0x0804D730/0x0804D75A` сходится на общей последовательности `0x0804DAE2..0x0804E330`; в ней вызываются `0x0804B36C`, `0x0804E800`, `0x08039F84`, `0x08039F9E`, `0x08020FF8`, `0x08020C90`, и далее NDTP task handler `0x08043710` в `0x0804E2F0`. Значит, state machine действительно приводит к builder path, но сам state-label code MSG не записывает.
 - [x] Другие state labels вызывают `0x080432E4` (`0x0804D224`, `0x0804D3F4`), `0x0804A7AA` (`0x0804DD1A`, `0x0804DD34`), `0x0804ACAE`, `0x08042416`, `0x08051FB4`, `0x080368A8`, `0x0802DB0A`. Эти helper-ы остаются кандидатами на косвенный side effect.
-- [ ] Следующий шаг: разобрать helper functions `0x080432E4`, `0x0804A7AA`, `0x0804ACAE`, `0x08042416`, `0x08055CD2`, `0x08051FB4`, а также `0x08039F84/0x08039F9E`; проверить их stores в NDTP object и дальнейшие calls. Сопоставить activation conditions state labels с моментом вызова builder.
+- [x] Helper trace запущен в run №189, commit `18a7107e2600135c102701906fcc4c3d2ea39d18`.
 
 ### Следующий инструментальный шаг: state-machine helper side effects (2026-12-15)
 
