@@ -195,6 +195,13 @@
 - [x] После полного CFG traversal `0x0804D190` (947 инструкций) и `0x08048D34` (971 инструкция), а также анализа `0x0804CBB0`, `0x0804AFC0`, `0x080539C4`, `0x0804B36C`, не найдены прямые word stores в slot callback fields `object+0x08/+0x14/+0x20`. В `0x0804D190` подтверждены только writes `[object+0x60]` и `[object+0x64]` (slot cursor/state). Stores `STRH [R1,#8]` в `0x0804E4A2/0x0804E4CE` относятся к отдельному base `0x2001F128`, не к NDTP object.
 - [x] `ndtp-slot-callback-trace.md` по-прежнему находит только callback load `[slot+8]` в `0x08043734` и indirect call `0x0804373A`; локальный symbolic scan не находит ни одного writer для `[0x20014EC0]`, `[0x20014ECC]`, `[0x20014ED8]`. Это не исключает initialization через copy/descriptor/indirect setter в других call paths.
 - [ ] Следующий шаг: расширить pointer provenance по всем 51 материализациям `0x20014EB8` из `ndtp-msg-object-trace.md`; для каждой reachable функции найти calls, где R0-R3 содержат object или interior pointer, особенно generic copy/setter/descriptor helpers. Проверить копирования в диапазон `object+0x5DE` и поля slot callback; затем отследить любые callback targets, которые всё же загружаются из RAM.
+
+### Следующий инструментальный шаг: interprocedural pointer-call inventory (2026-12-15)
+
+- [x] `trace_ndtp_msg_writers.py` расширен: при каждом локальном `MOVW/MOVT` materialization объекта `0x20014EB8` скрипт теперь отслеживает calls, в которых R0-R3 содержат object/interior pointer, и отдельно помечает потенциальный bounded write, диапазон которого пересекает MSG `0x20015496`.
+- [x] Commit: `e373eb1da975433ea3b82d412da46ee05c7bae19` (`Trace calls receiving NDTP object and interior pointers`).
+- [x] Actions run №186 / ID `49601174518` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №186 изучить call inventory и выделить generic copy/setter/formatter helpers с destination внутри object. Для каждого кандидата восстановить аргументы и проверить, может ли длина/операция затронуть `object+0x5DE` или callback slots `+8/+0x14/+0x20`.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
