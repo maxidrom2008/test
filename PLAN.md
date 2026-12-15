@@ -656,7 +656,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `ndtp-object-callbacks.md` нашёл 4 записи в global callback field `0x20014668`: `0x0804217E` устанавливает Thumb target `0x08048D08`; `0x08049CC4` — `0x08048D1E`; `0x0804B5E2` — `0x0802E6E0`; `0x0804B642` — `0x0802E6EC`. Это реальные runtime callback registrations, а не только чтения.
 - [x] В object callback field `0x20015478` прямой writer пока не найден; load и indirect call подтверждены: `0x0804B084 LDR R1,[R4,#0x5C0]`, `0x0804B08C BLX R1` с R0=`0x20014EB8`. Для global callback подтверждены load `0x0804B026 LDR R3,[R7,#0x5B8]` и call `0x0804B02E BLX R3`.
 - [x] `trace_ndtp_candidate_callees.py` расширен на зарегистрированные callback targets `0x08048D08`, `0x08048D1E`, `0x0802E6E0`, `0x0802E6EC`; исправлен останов на conditional `POPNE` (commit `519d750909229e9a5b92048dfb1573d2d45395a4`).
-- [ ] Проверить run после commit `519d7509...`; изучить тела 4 callback targets и setter functions, содержащие stores `0x0804217E`, `0x08049CC4`, `0x0804B5E2`, `0x0804B642`. Найти условия, при которых каждый callback регистрируется, и проверить все target functions на write/copy в `0x20015496`.
+- [x] Run №166 / ID `49588729360`, commit `519d750909229e9a5b92048dfb1573d2d45395a4`, job `152699783544` success, 28 steps; artifact `16903352599` скачан в `/mnt/data/gd32f450-analysis-run166.zip`, распакован в `/tmp/fw166`.
+
+- [x] Callback target bodies: `0x08048D08` читает `[0x200140B0+0x5B6]` и вызывает `0x0802D160`; `0x08048D1E` корректирует halfword `0x20014E4E` с 0xF на 0x10; `0x0802E6E0` ставит byte `[R1+0x6D0]=1`; `0x0802E6EC` обнуляет `[R1+R2]`, при флаге `0x20015CA8` вызывает `0x08040DE8` с flash string, затем ставит `[R4+0x6D0]=1`. Ни один из четырёх callback targets напрямую не пишет NDTP MSG `0x20015496`.
+- [x] `0x080337A2` — gate по byte `0x20015594`; при выполнении условий очищает этот flag и tail-branches в `0x080550C4`. `0x080337DE` вызывает три startup hooks из global table `0x20000308` и записывает два function pointers в `0x20000328`; прямого MSG writer в линейном теле нет.
+- [x] Для дальнейшего разбора добавлены helper targets `0x0802D160` и `0x08040DE8` в callee report; commit `ef3d9337b662fad5745f4c86b7ba49ebb7ca5bbb`.
+- [ ] Следующий шаг: проверить helper bodies `0x0802D160`/`0x08040DE8`, затем восстановить caller contexts/условия регистрации для четырёх stores в global callback field и проследить, какой callback активен при NDTP builder call. Параллельно искать, кто заполняет `0x20015496` после memset.
 - **HEX не изменялся.**
 
 
