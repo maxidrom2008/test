@@ -21,7 +21,7 @@ if flash:
 ins=[]
 for s,e in runs: ins.extend(md.disasm(bytes(mem[a] for a in range(s,e)),s))
 ins.sort(key=lambda x:x.address)
-regids={md.reg_name(i):i for i in range(1,32)}
+regids={md.reg_name(i):i for i in range(1,256) if md.reg_name(i)}
 def imm(x):
  return next((o.imm&0xffffffff for o in x.operands if o.type==ARM_OP_IMM),None)
 lines=["# Calls receiving NDTP object pointer 0x2001F128","",
