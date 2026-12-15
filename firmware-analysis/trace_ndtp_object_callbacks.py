@@ -15,6 +15,7 @@ SEEDS={
     0x0804AFC0:{"r0":("const",OBJECT)},
     0x0804AF90:{"r0":("const",OBJECT)},
     0x0804B084:{"r4":("const",OBJECT)},
+    0x0804AFFC:{"r4":("const",OBJECT),"r7":("const",GLOBAL)},
 }
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS);md.detail=True;md.skipdata=True
 ih=IntelHex(str(HEX));mem={a:ih[a] for a in ih.addresses()}
@@ -50,6 +51,7 @@ def scan(start,initial,origin):
     for x in ins[si:si+220]:
         if not x.id or x.address-start>0x300:break
         ops=x.operands;m=x.mnemonic.lower()
+        loaded_callback=None
         for o in ops:
             if o.type!=ARM_OP_MEM:continue
             base=regs.get(rn(o.mem.base))
@@ -62,18 +64,22 @@ def scan(start,initial,origin):
                         writes.append((x.address,label,x.mnemonic,x.op_str,textv(regs.get(src)),origin))
                     elif m.startswith("ldr"):
                         reads.append((x.address,label,x.mnemonic,x.op_str,origin))
-                        if ops and ops[0].type==ARM_OP_REG:
-                            regs[rn(ops[0].reg)]=("cb",label)
+                        loaded_callback=label
         # Register dataflow; don't clobber on branches, compares, stores or calls.
         readonly=m.startswith(("str","stm","cmp","cmn","tst","teq","cbz","cbnz","b","bl","bx","push","pop","it","nop","svc","bkpt"))
         if ops and ops[0].type==ARM_OP_REG and not readonly:
             d=rn(ops[0].reg);val=None
-            if m=="mov" and len(ops)>1 and ops[1].type==ARM_OP_REG:val=regs.get(rn(ops[1].reg))
+            if loaded_callback is not None:val=("cb",loaded_callback)
+            elif m=="mov" and len(ops)>1 and ops[1].type==ARM_OP_REG:val=regs.get(rn(ops[1].reg))
+            elif m.startswith("movw"):val=("lo",imm(x))
+            elif m.startswith("movt"):
+                prev=regs.get(d)
+                val=("const",((prev[1]&0xffff)|((imm(x)&0xffff)<<16))) if prev and prev[0]=="lo" else None
             elif m.startswith(("add","sub")) and len(ops)>=3 and ops[1].type==ARM_OP_REG:
                 base=regs.get(rn(ops[1].reg))
                 if ops[2].type==ARM_OP_IMM and base and base[0]=="const":
                     val=("const",(base[1]+ops[2].imm if m.startswith("add") else base[1]-ops[2].imm)&0xFFFFFFFF)
-            elif m.startswith(("movw","movt","ldr","ldrh","ldrb","ldrsb","ldrsh")):val=None
+            elif m.startswith(("ldr","ldrh","ldrb","ldrsb","ldrsh")):val=None
             if val is not None:regs[d]=val
             elif d in regs:regs.pop(d,None)
         if x.group(CS_GRP_CALL):
