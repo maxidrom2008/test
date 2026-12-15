@@ -8,7 +8,7 @@ It does not emulate runtime branches or modify firmware.
 from pathlib import Path
 from intelhex import IntelHex
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP
-from capstone.arm import ARM_OP_IMM
+from capstone.arm import ARM_OP_IMM, ARM_OP_MEM
 
 ROOT = Path("firmware-analysis")
 HEX = ROOT / "ASN_GD32F450_rev95_2026-11-09.hex"
@@ -218,6 +218,26 @@ lines.append("### Owner function entry 0x0804CBB0..0x0804CBF0")
 for x in ins:
     if 0x0804CBB0 <= x.address < 0x0804CBF0:
         lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines.append("")
+
+lines += ["", "## All decoded accesses to structure field offset +0x5DE", ""]
+field_refs = []
+for x in ins:
+    for op in x.operands:
+        if op.type == ARM_OP_MEM and op.mem.disp == 0x5DE:
+            field_refs.append(x)
+            break
+if field_refs:
+    for x in field_refs:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+else:
+    lines.append("- No decoded memory operand with displacement +0x5DE found.")
+lines += ["", "## Explicit construction of task object base 0x20015598", ""]
+for i, x in enumerate(ins):
+    if x.mnemonic == "movw" and "#0x5598" in x.op_str:
+        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        for y in ins[i+1:i+6]:
+            lines.append(f"  - 0x{y.address:08X}: {y.mnemonic} {y.op_str}")
 lines.append("")
 
 for lo, hi, label in [
