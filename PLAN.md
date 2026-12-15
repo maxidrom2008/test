@@ -98,6 +98,13 @@
 - [x] Скрипт commit `9a58463f132ce539599199f90d014e9a58d1d5cd` (`Clarify callback table index is dynamic, not caller count`); run №177 и его artifact/result указаны выше.
 - [x] Run №175 / ID `49592560446` завершился `success`; job ID `152713674057`, artifact ID `16905816463`, SHA-256 `43d36d413b6fc840383294c3d14a8c95b6dd2eac95a8d46287d0288761808e58`. `ndtp-callback-tables.md` скачан и изучен; установлены три таблицы и динамическая семантика count/index (см. поправку выше).
 
+
+### Следующий проход: NDTP input-command handlers (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` дополнен декодированием двух параллельных таблиц по 60 элементов: имена команд `0x0805D9EC` и function pointers `0x0805DADC`. Для каждого уникального handler строится ограниченный CFG walk (до 120 инструкций), собираются stores с displacement >= `0x500`, прямые/косвенные calls и признаки записи в `+0x5DE`.
+- [x] Commit: `f4bb5086a7b1694038b314035bb68eac4c01f387` (`Trace 60 NDTP input command handlers for MSG writes`).
+- [x] Actions run №180 / ID `49595248542` запущен на этом commit; последняя проверка `queued`, artifact ещё нет.
+- [ ] После завершения run №180 скачать artifact и изучить список index/name/handler. Проверить CFG summary каждого handler, особенно функции с store displacement `+0x5DE`, вычислением адреса `0x20015496`, записью в `+0x5C0..+0x5E0`, а также вызывающие generic copy/format/setter helpers. Если ни один прямой handler не пишет MSG, перейти по их indirect calls и bulk memory operations.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
