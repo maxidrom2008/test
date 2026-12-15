@@ -670,6 +670,6 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `0x080337DE` вызывает три indirect callbacks из таблицы по адресу `0x20000308` и записывает два указателя в `[0x20000328]`/структуру; это не доказывает связь с NDTP MSG.
 - [x] Создан `firmware-analysis/trace_ndtp_callback_registration.py` (commit `1acf2717eeda13a7563b2b9f298647d994921aa7`) для выделенного отчёта по function region `0x0804E668..0x0804E7E4`, прямым ссылкам и всем decoded access с displacement +0x5C0.
 - [x] Workflow включает новый шаг `Trace NDTP callback registration candidate` и artifact `ndtp-callback-registration.md` (commit `92455d1ff35f21f73112b5ed84f15f9e1a638593`).
-- [ ] Проверить Actions run, запущенный commit `92455d1ff35f21f73112b5ed84f15f9e1a638593`; прочитать `ndtp-callback-registration.md`. Главная задача — определить функцию/CFG, входные R4/R5 и таблицу, из которой берётся callback в `0x0804E7E4`.
+- [x] Actions run №168 / ID `49588995894`, commit `92455d1ff35f21f73112b5ed84f15f9e1a638593`, job `152700785031` запущен; на последней проверке status `in_progress`, шаги 1–9 завершены успешно, шаг 10 выполнялся. Artifact ещё не сформирован. После завершения прочитать `ndtp-callback-registration.md`.
 - [ ] Если R4 подтвердится как `0x20014EB8`, проследить callback target до тела функции и проверить, записывает ли он MSG byte `0x20015496`; если нет — продолжить поиск generic setter/indirect write/copy.
 - **HEX не изменялся.** Run №165 artifact содержал отдельный `FIXED.hex`, но он не менялся в этом цикле и не является исправлением NDTP MSG.
