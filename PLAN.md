@@ -601,3 +601,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `trace_ndtp_candidate_callees.py` расширен на `0x0804AFC0` и `0x0804AF90`; commit `51a03dcf84963311850126e04abaffa210ad20b0`.
 - [ ] Проверить run №155 / ID `49584673766`, получить disassembly обоих setup-callees и найти stores в callback slot addresses `0x20014EC0`, `0x20014ECC`, `0x20014ED8` либо вычисляемые `[slot+8]`. Затем восстановить callback target и проверить writer `0x20015496`.
 - **HEX не изменялся.**
+
+### Анализ setup-callees и поиск callback slot writers (2026-12-15)
+
+- [x] Run №155 / ID `49584673766`, commit `51a03dcf84963311850126e04abaffa210ad20b0`, job `152685281188` success (26 steps); artifact `16901748876` скачан в `/mnt/data/gd32f450-analysis-run155.zip`, распакован в `/tmp/fw155`.
+- [x] `0x0804AFC0` принимает base в R0 (caller `0x0804CBC4`) и работает с полями object `+0x130`, `+0x6B0`, `+0x6A8`, `+0x5C0`, `+0x174`, `+0x1A8`, `+0x1AC`; callback slots `+8/+0x14/+0x20` и MSG `+0x5DE` в линейном теле не пишет. Есть отдельные indirect callbacks через `[0x200140B0+0x5B8]`, `[object+0x5C0]` и таблицу `0x0805D9EC`; они не совпадают с task slot callback `[slot+8]` без дальнейшего CFG.
+- [x] `0x0804AF90` принимает base в R0 (caller `0x0804CCA0`), вызывает `0x08020F0A` и `0x08020F4E`, затем пишет только byte `[object+0x65]=0x3D`; callback slot и MSG не затрагивает.
+- [x] Добавлен `trace_ndtp_slot_callback.py` (commit `c2330307d836a3647de466e67e4185afb2e94fde`): ищет direct stores и локальные computed stores в callback slot addresses `0x20014EC0`, `0x20014ECC`, `0x20014ED8`, а также access к `[object+0x60]`/`[object+0x64]`.
+- [x] Workflow добавлен шаг `Trace NDTP slot callback registration` и artifact `ndtp-slot-callback-trace.md` (commit `6d20a388b0125d7d696fb78fbabe6118abcca30a`).
+- [ ] Проверить новый run после commit `6d20a388...`: получить `ndtp-slot-callback-trace.md`; определить все writes в callback slots и slot pointer; если локальный scan не найдёт writer, расширить на memory-state/interprocedural propagation для store `[object+0x60]` → load `[object+0x60]` → callback `[slot+8]`.
+- **HEX не изменялся.**
