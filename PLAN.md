@@ -258,7 +258,14 @@
 - [x] `0x080432E4` только перенаправляет управление в `0x0804E800`; `0x0804A7AA` ограничивает значение из `[object+0x6B4]` и возвращает min(value,5); `0x0804ACAE` формирует descriptor и вызывает `0x08032FD0`; `0x08042416` читает global flag `0x20017A53`; `0x08051FB4` обновляет global flags и halfword `0x2001F128+0x62`; `0x08039F84/0x08039F9E` читают state bytes; `0x080368A8` устанавливает global flag; `0x0802DB0A` читает global state. Прямых stores в MSG нет.
 - [x] Выявлен важный потенциальный writer: `0x08055CD2` вычисляет `R1 = R0 + (index & 0x7F)*0x1C`, пишет поля записи по `+0xD8/+0xDC/+0xE0/+0xE8`, затем передаёт `R1 += 0xD0` в helper `0x08055A5C`. Таким образом helper получает destination `OBJECT + index*0x1C + 0xD0`; при index=45 это `OBJECT+0x5BC`, а запись helper-а по offset `+0x22` попала бы ровно в MSG `OBJECT+0x5DE`. Это пока арифметическая гипотеза, не доказанный store.
 - [x] В state target trace `0x08055CD2` вызывается из `0x08055E44` с `R0=OBJECT`, но значения R1 (index), R2 и R3 из caller context ещё не восстановлены. Без этих аргументов нельзя утверждать, что index=45 или что helper пишет в MSG.
-- [ ] Следующий шаг: проследить CFG helper `0x08055A5C`, определить все stores относительно входного R1; вывести точный caller context `0x08055E44` (предшествующие инструкции, значения R1/R2/R3) и остальные callers `0x08055CD2`. Проверить, может ли фактический index/destination затронуть `0x20015496`.
+- [x] Helper `0x08055A5C` и caller context `0x08055CD2` добавлены в следующий Actions trace (run №190); результаты ожидаются.
+
+### Следующий инструментальный шаг: indexed MSG helper/caller context (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` дополнен CFG trace для helper `0x08055A5C` и поиском всех прямых callers `0x08055CD2`/`0x08055A5C` с окном `-24..+8` инструкций для восстановления R1/R2/R3.
+- [x] Commit: `3afb32a22b4df1f57d889646bce4521b03708e0d` (`Trace indexed MSG helper and all caller argument contexts`).
+- [x] Actions run №190 / ID `49605506208` создан на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №190 вычислить фактический effective address всех stores в `0x08055A5C` с учётом входного R1 и значения index из caller `0x08055E44`; проверить пересечение с `0x20015496`.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
