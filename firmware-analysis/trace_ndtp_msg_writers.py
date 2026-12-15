@@ -63,6 +63,8 @@ if not direct: lines.append("- none")
 
 lines += ["","## Computed effective-address candidates from OBJECT/FIELD materializations",""]
 candidates=set()
+slot_candidates=set()
+TRACKED_OFFSETS=(0x8,0x14,0x20,0x60,0x64,0x5C0)
 call_candidates=set()
 mat_count=0
 for i,x in enumerate(ins):
@@ -91,8 +93,11 @@ for i,x in enumerate(ins):
                 call_candidates.add((y.address,immop(y),args,x.address))
         if is_store(y):
             ea=mem_ea(y,regs)
-            if ea is not None and ea<=FIELD<ea+4:
-                candidates.add((y.address,ea,y.mnemonic,y.op_str,x.address))
+            if ea is not None:
+                if ea<=FIELD<ea+4:
+                    candidates.add((y.address,ea,y.mnemonic,y.op_str,x.address))
+                if ea in tuple(OBJECT+off for off in TRACKED_OFFSETS):
+                    slot_candidates.add((y.address,ea,y.mnemonic,y.op_str,x.address))
         ops=y.operands
         if ops and ops[0].type==ARM_OP_REG:
             d=rn(ops[0].reg)
@@ -136,7 +141,7 @@ def scan_seed(start, initial, label, max_count=240):
             if ea is not None:
                 if ea <= FIELD < ea+4:
                     seed_stores.add((y.address,ea,y.mnemonic,y.op_str,label))
-                if ea in (OBJECT+0x8,OBJECT+0x14,OBJECT+0x20,OBJECT+0x60,OBJECT+0x64):
+                if ea in tuple(OBJECT+off for off in TRACKED_OFFSETS):
                     seed_slot_stores.add((y.address,ea,y.mnemonic,y.op_str,label))
         ops=y.operands
         if ops and ops[0].type==ARM_OP_REG:
@@ -194,6 +199,12 @@ for table_base,count,reg,label in (
 for a,ea,m,op,origin in sorted(candidates):
     lines.append(f"- store 0x{a:08X}: {m} {op}; effective range begins 0x{ea:08X}; pointer materialized at 0x{origin:08X}")
 if not candidates: lines.append("- No computed store overlapping 0x20015496 found in local traces.")
+lines += ["", "## Global local-trace writes to tracked NDTP object fields", ""]
+for a,ea,m,op,origin in sorted(slot_candidates):
+    lines.append(f"- 0x{a:08X}: {m} {op}; effective address 0x{ea:08X} (object+0x{ea-OBJECT:X}); materialization at 0x{origin:08X}")
+if not slot_candidates:
+    lines.append("- No writes to tracked object fields found in local materialization traces.")
+
 lines += ["", "## Calls receiving NDTP object/interior pointers", ""]
 for a,target,args,origin in sorted(call_candidates):
     def describe(v):
@@ -213,7 +224,7 @@ for a,target,args,label in sorted(seed_calls):
     target_text=f"0x{target:08X}" if target is not None else "indirect"
     lines.append(f"- 0x{a:08X} -> {target_text}; R0-R3=" + ", ".join(describe_seed(v) for v in args) + f"; seed={label}")
 if not seed_calls: lines.append("- none")
-lines.append("Stores into MSG field or task slot/cursor fields from seeded paths:")
+lines.append("Stores into MSG field or task slot/cursor/callback fields from seeded paths:")
 for a,ea,m,op,label in sorted(seed_stores | seed_slot_stores):
     lines.append(f"- 0x{a:08X}: {m} {op}; effective address 0x{ea:08X}; seed={label}")
 if not seed_stores and not seed_slot_stores: lines.append("- none")
