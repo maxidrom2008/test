@@ -477,3 +477,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Исправленный скрипт сохранён отдельным commit; SHA commit: `8e9c9d1abda1dee2068a4d655ea3812538c91c18`.
 - [ ] Проверить Actions run, запущенный этим commit: шаг 17 должен пройти; затем проверить вывод `ndtp-object-callers.md` и полный artifact. Если появится новая ошибка — читать traceback и исправлять по фактической причине.
 - **HEX не изменялся.** Run №130 не создал artifact из-за ошибки; текущий commit меняет только Python-скрипт анализа.
+
+
+### Повторная ошибка NDTP caller trace — run №131 (2026-12-15)
+
+- [x] Проверен Actions run №131 / ID `49573902877`, commit `8e9c9d1abda1dee2068a4d655ea3812538c91c18`, job `152646560677`: шаги 1–16 успешны; шаг 17 `Trace direct callers receiving NDTP object pointer` завершился failure; шаги 18–20 пропущены, artifact не создан.
+- [x] Точная ошибка: `trace_ndtp_object_callers.py:71`, `KeyError: 'r12'`. Предыдущее расширение register ID включило R0–R3, но код без проверки обращался к имени `r12`, которого нет в словаре Capstone под таким именем.
+- [x] Исправлено удаление caller-saved регистров: теперь используется `regids.get(r)` и пропускается отсутствующий register ID, вместо обязательного индексирования словаря.
+- [x] Скрипт commit: `cd942ae5a70d7105339d92f9c6851d3c97752fa9`.
+- [ ] Проверить следующий Actions run: шаг 17 должен завершиться; проверить отчёт `ndtp-object-callers.md` и артефакт.
+- **HEX не изменялся.**
