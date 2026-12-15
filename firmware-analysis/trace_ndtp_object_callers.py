@@ -2,7 +2,7 @@
 """Find direct calls where a materialized 0x2001F128 object pointer reaches R0-R3."""
 from pathlib import Path
 from intelhex import IntelHex
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP
 from capstone.arm import ARM_OP_IMM, ARM_OP_REG
 ROOT=Path("firmware-analysis")
 ih=IntelHex(str(ROOT/"ASN_GD32F450_rev95_2026-11-09.hex"))
