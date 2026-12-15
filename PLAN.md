@@ -640,3 +640,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Run №160 / ID `49586838483`, commit `af075426f6322f4ad799ce2de5167f1dacb94785`, job `152693008432` success; artifact `16903740322` скачан в `/mnt/data/gd32f450-analysis-run160.zip`. Отчёт подтвердил load callback pointer `0x08043734: LDR R1,[R0,#8]`, но не зарегистрировал `BLX R1`, потому что symbolic tracker ошибочно очищал R1 на `CBZ R1` (branch operand трактовался как destination).
 - [x] Исправлено: compare/branch/store/BLX инструкции теперь не очищают operand0; commit `0c3e8995727ff01130dd1fc3c76da4518f4ef992`.
 - [ ] Проверить run после commit `0c3e899...`: подтвердить `0x0804373A BLX R1` в отчёте с R0=object, R1=callback loaded from slot+8; далее искать writers для `[object+0x5C0]` и global `[0x200140B0+0x5B8]`.
+
+### Подтверждён indirect task-slot callback и новые callback fields (2026-12-15)
+
+- [x] Run №161 / ID `49587678805`, commit `0c3e8995727ff01130dd1fc3c76da4518f4ef992`, job `152696028912` success; artifact `16904700558` скачан в `/mnt/data/gd32f450-analysis-run161.zip`. `ndtp-slot-callback-trace.md` теперь показывает `0x08043734: LDR R1,[R0,#8]` и `0x0804373A: BLX R1`, аргументы R0-R3: R0=`0x20014EB8`, R1=callback loaded from slot+8. Target callback остаётся runtime pointer из RAM.
+- [x] Создан `trace_ndtp_object_callbacks.py` для поиска writers/call targets object callback `0x20014EB8+0x5C0=0x20015478` и global callback `0x200140B0+0x5B8=0x20014668`; commits `50882f33b787c5b671b9dc09cb549460dcd5cbb7` и `d91e311ef7e94dd5fc39de6d853833b14d422725` (fix MOVW/MOVT and callback-load tracking).
+- [x] `trace_ndtp_candidate_callees.py` расширен на state setup helpers `0x080337A2` и `0x080337DE` (commit `acb5ca8e68f7a387f2e3d966118eb1c5648af295`).
+- [x] Workflow включает шаг `Trace NDTP object and global callback fields` и artifact `ndtp-object-callbacks.md` (commit `8d231ee81697fe57ccdf514b6fe1f3ef10500c65`).
+- [ ] Проверить runs №162 / ID `49587908208`, №163 / ID `49588002319`, №164 / ID `49588034392`, №165 / ID `49588063453`; нужен последний успешный run на workflow commit №165, скачать artifact, проверить stores в `0x20015478`/`0x20014668`, callback targets и тела `0x080337A2`/`0x080337DE`. Если targets установлены, проверить, пишут ли они `0x20015496`.
+- **HEX не изменялся.**
