@@ -138,6 +138,16 @@
 - [x] Commit: `3b6bb081934a3a379a81334e083866ca763f7c78` (`Trace callback helper side effects and expand callback CFG`).
 - [x] Actions run №182 / ID `49596587633` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
 - [ ] После завершения run №182 проверить, изменяют ли helper-ы MSG `0x20015496`, message code `0x20014960`, event flags или object fields; если helper вызывает ещё indirect targets, проследить их до конечных stores.
+
+### Результаты callback helper run №182 (2026-12-15)
+
+- [x] Run №182 / ID `49596587633` завершился `success`; job ID `152733332530`, все шаги успешны. Artifact ID `16906497774`, SHA-256 `6e313d19e9f3405a4b476a61fecf66bc783187b99e3a448b5d6a268d8532c3a4`, распакован в `/tmp/fw182`; изучен `ndtp-callback-registration.md`.
+- [x] Увеличенный CFG `0x08053AB0` (до 300 инструкций) показал вторую косвенную диспетчеризацию: после парсинга входной строки callback перебирает таблицу `0x0805ED4C` с шагом `0x0C` до смещения `0x27C`, сравнивает parser result с полем `[entry+8]`, загружает function pointer `[entry+4]` и вызывает его через `BLX R1` в `0x08053C2E` с `R0=stack buffer`. Это новый вероятный путь к обработчику содержимого; table handlers ещё не декодированы.
+- [x] Helper `0x08054C40` парсит входную строку и заполняет pointer array по `[R2 + index*4]`; callback передаёт туда `R2=object+0x134`. В показанном CFG записи ограничены этим массивом, прямой MSG store не найден.
+- [x] Helper `0x080536A8` форматирует входной аргумент в `0x200211F4` (размер 7), затем пишет halfword 0 в `0x2001F128+0x2C` и 30 в `0x2001F128+0x26`; это другой глобальный context object, не NDTP MSG `0x20015496`.
+- [x] Helper `0x0803AEE2` вызывает `0x08036782` с константными аргументами; в ограниченном CFG прямой записи MSG нет. Helper `0x080502CC` нормализует/копирует строку из `object+0x138` в глобальный буфер `0x2001EFB8` длиной 16; MSG field не затрагивается.
+- [x] В CFG `0x08053AB0` не найден прямой store с displacement >= `0x500`; остаётся косвенный вызов из таблицы `0x0805ED4C` как главный незакрытый путь.
+- [ ] Следующий шаг: декодировать 53 записи таблицы `0x0805ED4C` (stride `0x0C`: name/string pointer, handler pointer +4, match/value +8), вывести все handler targets и проследить их CFG/data-flow и indirect calls до конечных stores. Особо проверить любые обращения к `0x20015496`, `object+0x5DE`, `0x20014960` и event flags.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
