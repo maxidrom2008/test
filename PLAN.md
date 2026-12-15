@@ -700,5 +700,10 @@ Workflow запускается при изменениях в `firmware-analysi
 
 - [x] `ndtp-callback-tables.md` decoded all 22 records. Nonzero callback field +0x08 values: table `0x0805E1C0` index 1 → `0x0804AC34`, index 5 → `0x0804AF54`, index 6 → `0x0804AEFC`; table `0x0805E260` index 0 → `0x0804AF72`; table `0x0805E3B4` has no nonzero +0x08 callbacks. All other +0x08 values are zero.
 - [x] `trace_ndtp_candidate_callees.py` expanded to inspect these four table-selected callbacks; commit `7b25719ff43620850d123f0cd51cf09aeedb2784`.
-- [ ] Проверить run №173 / ID `49591152153`; прочитать тела `0x0804AC34`, `0x0804AF54`, `0x0804AEFC`, `0x0804AF72`, определить какие из них реально вызываются для каждой таблицы/индекса и есть ли у них write/copy в `0x20015496`.
+- [x] Run №173 / ID `49591152153`, commit `7b25719ff43620850d123f0cd51cf09aeedb2784`, job `152708606165` success, artifact `16903409948` downloaded to `/mnt/data/gd32f450-analysis-run173.zip`, extracted `/tmp/fw173`.
+
+- [x] Callback bodies from table +0x08: `0x0804AC34` sets `[object+0x6B4]` and `[object+0x6B8]` from a config table; `0x0804AEFC` compares strings at object+0x66 and calls `0x08020630` to write a 0x1E-byte field at object+0x679; `0x0804AF54` calls `0x08020630` for a 0x10-byte field at object+0x697; `0x0804AF72` calls `0x08020630` for a 0x14-byte field at object+0x5CA. None directly accesses MSG +0x5DE in its body.
+- [x] Notable adjacency: `0x0804AF72` writes 0x14 bytes starting at object+0x5CA, whose end is immediately before MSG offset +0x5DE. Need inspect `0x08020630` semantics (possible terminator/length side effect) before ruling out indirect/adjacent write.
+- [x] `trace_ndtp_candidate_callees.py` expanded to inspect helpers `0x08020630`, `0x08020CE2`, `0x08020FF8`; commit `bbb70524997c643ac268fe990e36097952c1efb3`.
+- [ ] Проверить run after commit `bbb70524...`; определить точную семантику `0x08020630` and whether it writes at/after buffer length, then verify whether callbacks `0x0804AF72`/others can affect MSG byte `0x20015496`.
 - **HEX не изменялся.**
