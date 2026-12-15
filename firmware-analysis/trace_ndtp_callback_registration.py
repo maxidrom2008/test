@@ -425,7 +425,7 @@ for target in sorted(state_targets):
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in body[:12]])
 
 lines += ["", "## State-machine helper CFG traces", ""]
-for helper_target in (0x080432E4, 0x0804A7AA, 0x0804ACAE, 0x08042416, 0x08055CD2, 0x08051FB4, 0x08039F84, 0x08039F9E, 0x080368A8, 0x0802DB0A):
+for helper_target in (0x080432E4, 0x0804A7AA, 0x0804ACAE, 0x08042416, 0x08055CD2, 0x08055A5C, 0x08051FB4, 0x08039F84, 0x08039F9E, 0x080368A8, 0x0802DB0A):
     helper_body = walk_cfg(helper_target, limit=240)
     stores = []
     calls = []
@@ -443,6 +443,14 @@ for helper_target in (0x080432E4, 0x0804A7AA, 0x0804ACAE, 0x08042416, 0x08055CD2
     lines.extend([f"- {s}" for s in calls] or ["- none"])
     lines.append("Entry instructions:")
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in helper_body[:24]])
+
+lines += ["", "## Direct caller contexts for indexed object writer 0x08055CD2 and helper 0x08055A5C", ""]
+for i, x in enumerate(ins):
+    target = immop(x) if x.group(CS_GRP_CALL) else None
+    if target in (0x08055CD2, 0x08055A5C):
+        lines.append(f"### Caller 0x{x.address:08X} -> 0x{target:08X}")
+        for y in ins[max(0,i-24):min(len(ins),i+8)]:
+            lines.append(f"- 0x{y.address:08X}: {y.mnemonic} {y.op_str}")
 
 lines += ["", "## Secondary callback dispatch table 0x0805ED4C (53 entries, stride 0x0C)", ""]
 SECONDARY_TABLE = 0x0805ED4C
