@@ -714,7 +714,7 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Callback bodies from table +0x08: `0x0804AC34` sets `[object+0x6B4]` and `[object+0x6B8]` from a config table; `0x0804AEFC` compares strings at object+0x66 and calls `0x08020630` to write a 0x1E-byte field at object+0x679; `0x0804AF54` calls `0x08020630` for a 0x10-byte field at object+0x697; `0x0804AF72` calls `0x08020630` for a 0x14-byte field at object+0x5CA. None directly accesses MSG +0x5DE in its body.
 - [x] Notable adjacency: `0x0804AF72` writes 0x14 bytes starting at object+0x5CA, whose end is immediately before MSG offset +0x5DE. Need inspect `0x08020630` semantics (possible terminator/length side effect) before ruling out indirect/adjacent write.
 - [x] `trace_ndtp_candidate_callees.py` expanded to inspect helpers `0x08020630`, `0x08020CE2`, `0x08020FF8`; commit `bbb70524997c643ac268fe990e36097952c1efb3`.
-- [ ] Проверить run after commit `bbb70524...`; определить точную семантику `0x08020630` and whether it writes at/after buffer length, then verify whether callbacks `0x0804AF72`/others can affect MSG byte `0x20015496`.
+- [x] Run after commit `bbb70524...` завершён; helper `0x08020630` не выходит за пределы destination buffer, подробный результат записан в следующем подразделе.
 - **HEX не изменялся.**
 
 ### Проверка форматирующего helper и дальнейшие state callbacks (2026-12-15)
