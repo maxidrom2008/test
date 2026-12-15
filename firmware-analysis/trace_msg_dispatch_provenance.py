@@ -143,10 +143,34 @@ lines += ["", "## Direct caller contexts for NDTP task/state handler", ""]
 task_callers = sorted({src for src, _, _ in refs[0x08043710]})
 if task_callers:
     for src in task_callers:
-        lines.append(f"### Extended caller/function context around 0x{src:08X} (-0x1000..+0x60)")
+        lines.append(f"### Extended caller/function context around 0x{src:08X} (-0x2000..+0x60)")
         for x in ins:
-            if src - 0x1000 <= x.address < src + 0x60:
+            if src - 0x2000 <= x.address < src + 0x60:
                 lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        lines.append("")
+        # Candidate function prologues before the callsite. These are leads only:
+        # linear Thumb decoding can include literal pools, so verify each via CFG/xrefs.
+        candidates = [
+            x for x in ins
+            if src - 0x2000 <= x.address < src
+            and x.mnemonic in ("push", "push.w", "stmdb", "stmdb.w")
+            and "r4" in x.op_str
+        ]
+        lines.append(f"### Candidate prologues before 0x{src:08X} (heuristic; verify control flow)")
+        for p in candidates[-24:]:
+            incoming = []
+            for y in ins:
+                if y.address >= p.address:
+                    break
+                if y.id and (y.group(CS_GRP_CALL) or y.group(CS_GRP_JUMP)):
+                    for op in y.operands:
+                        if op.type == ARM_OP_IMM and (op.imm & ~1) == p.address:
+                            incoming.append(y.address)
+            lines.append(f"- 0x{p.address:08X}: {p.mnemonic} {p.op_str}; direct incoming: " +
+                         (", ".join(f"0x{a:08X}" for a in incoming) if incoming else "none found"))
+            for y in ins:
+                if p.address < y.address <= p.address + 0x18:
+                    lines.append(f"  - 0x{y.address:08X}: {y.mnemonic} {y.op_str}")
         lines.append("")
 else:
     lines.append("- No direct immediate call/jump reference found; task handler may be reached through an indirect call or scheduler table.")
