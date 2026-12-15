@@ -332,6 +332,26 @@ for helper_target in (0x080536A8, 0x0803AEE2, 0x08054C40, 0x080502CC):
     lines.append("Entry/CFG instructions:")
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in helper_body[:100]])
 
+lines += ["", "## NDTP task-slot callback initialization paths", ""]
+for fn in (0x0804D190, 0x080539C4, 0x08048D34, 0x0804B36C):
+    body = walk_cfg(fn, limit=600 if fn == 0x0804D190 else 180)
+    lines.append(f"### Function 0x{fn:08X}; decoded CFG instructions={len(body)}")
+    slot_stores = []
+    calls = []
+    for x in body:
+        if x.mnemonic.lower().startswith(("str","stm")):
+            for op in x.operands:
+                if op.type == ARM_OP_MEM and op.mem.disp in (0x8, 0x14, 0x20, 0x60, 0x64):
+                    slot_stores.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        if x.group(CS_GRP_CALL):
+            calls.append(f"0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("Stores to slot/cursor offsets +0x08/+0x14/+0x20/+0x60/+0x64:")
+    lines.extend([f"- {s}" for s in slot_stores] or ["- none"])
+    lines.append("Calls:")
+    lines.extend([f"- {s}" for s in calls] or ["- none"])
+    lines.append("Entry instructions:")
+    lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in body[:36]])
+
 lines += ["", "## Secondary callback dispatch table 0x0805ED4C (53 entries, stride 0x0C)", ""]
 SECONDARY_TABLE = 0x0805ED4C
 SECONDARY_COUNT = 53
