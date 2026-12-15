@@ -191,7 +191,7 @@ lines += [
 HELPER = 0x08020630
 CALLBACK = 0x0804AF72
 TABLE_ENTRY = 0x0805E260
-lines += ["", "## Selected callback table entry (index 8)", ""]
+lines += ["", "## Candidate callback record: table 0x0805E260, dynamic index 0", ""]
 for off in (0, 4, 8, 12, 16):
     lines.append(f"- 0x{TABLE_ENTRY+off:08X}: 0x{word(TABLE_ENTRY+off):08X}")
 lines += ["", "## Callback body and helper 0x08020630", ""]
