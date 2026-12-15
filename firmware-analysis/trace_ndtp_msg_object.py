@@ -94,5 +94,5 @@ lines += ["## Interpretation","",
           "- The prior 0x2001F128/0x2001F706 conclusion was a false positive from linear decoding at 0x0804DF12, which is not on the reachable CFG predecessor chain to 0x0804E2F0.",
           "- Only two decoded operands with displacement +0x5DE are currently known: builder read 0x08034032 and event-handler write 0x0803F04C. Indirect writes, bulk copies, DMA, or generic setters remain possible.",
           "- No firmware bytes are modified."]
-OUT.write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
 print(f"Wrote {OUT}; +0x5DE accesses={len(hits)}; direct base materializations={len(mats)}")
