@@ -116,6 +116,13 @@
 - [x] Найдены важные изменения близких полей: `0x0804B182` (index 7) очищает `[object+0x5C0]` и сбрасывает input-buffer counters; `0x0804B374` (RING) меняет `[object+0x5BA]`; `0x0804B3D6` (index 8) меняет `[object+0x5BC]`; `0x0804B580/0x0804B5AA/0x0804B5EC` управляют HTTP-related полями; `0x0804CBA4` (MISSED_CALL) сбрасывает `[object+0x5BA]`.
 - [x] Обнаружен новый callback setter: command handler `0x08053A88` (table index 23) после вызова `0x080502CC` записывает константный Thumb pointer `0x08053AB1` в `[object+0x5C0]` по `0x08053AA8`. Следовательно, callback field может содержать не только targets из state table; его фактический callback `0x08053AB0` нужно разобрать отдельно.
 - [ ] Следующий шаг: проследить callback `0x08053AB0` (назначается handler-ом `0x08053A88`) и helper `0x080502CC`; установить, какие данные он читает/пишет в объект `0x20014EB8`, особенно MSG `0x20015496`. Затем проверить runtime/state conditions, при которых index 23 handler назначает этот callback и `0x0804B08C` его вызывает.
+
+### Следующий инструментальный шаг: command-installed callback (2026-12-15)
+
+- [x] `trace_ndtp_callback_registration.py` расширен CFG-дизассемблированием callback `0x08053AB0`, который устанавливается командным handler `0x08053A88` в `[object+0x5C0]`.
+- [x] Commit: `cf0e1baf371e10da6f418fac26443c32415cd49d` (`Trace callback installed by NDTP command handler`).
+- [x] Actions run №181 / ID `49595989833` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
+- [ ] После завершения run №181 проверить все memory writes и calls callback `0x08053AB0`; затем trace helper `0x080502CC` и caller conditions для table index 23. Приоритет — доказать или исключить запись в `0x20015496`.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
