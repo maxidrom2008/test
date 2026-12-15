@@ -537,5 +537,36 @@ for entry, indices in sorted(cmd_targets.items()):
         lines.append("MSG displacement stores:")
         lines.extend([f"- {s}" for s in msg_stores])
 
+# Print direct caller instruction windows so R1/R2 can be recovered at each registration call.
+lines += ["", "## Direct caller contexts for registration entry 0x0804E714", ""]
+for i, x in enumerate(ins):
+    if not x.id or not x.group(CS_GRP_CALL):
+        continue
+    target = imm(x)
+    if target is None or (target & ~1) != ENTRY:
+        continue
+    lines.append(f"### Callsite 0x{x.address:08X} -> 0x{ENTRY:08X}")
+    for y in ins[max(0, i-28):min(len(ins), i+10)]:
+        lines.append(f"- 0x{y.address:08X}: {y.mnemonic} {y.op_str}")
+
+# Separate stores to the dispatch-global from all discovered local base materializations.
+lines += ["", "## Candidate writers of global dispatch pointer 0x200160D0", ""]
+global_writers = []
+for start, mt, uses in global_sites:
+    stores = [y for y in uses if y.mnemonic.lower().startswith(("str", "stm"))]
+    for y in stores:
+        global_writers.append((start, mt, y))
+        lines.append(f"- base pair 0x{start:08X}/0x{mt:08X}; store 0x{y.address:08X}: {y.mnemonic} {y.op_str}")
+if not global_writers:
+    lines.append("- no local store through a materialized 0x200160D0 base found by this heuristic")
+lines += ["", "### Context around candidate global-pointer stores", ""]
+for start, mt, y in global_writers:
+    idx = next((i for i, z in enumerate(ins) if z.address == y.address), None)
+    if idx is None:
+        continue
+    lines.append(f"#### Store at 0x{y.address:08X}")
+    for z in ins[max(0, idx-12):min(len(ins), idx+7)]:
+        lines.append(f"- 0x{z.address:08X}: {z.mnemonic} {z.op_str}")
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; entry literal refs={len(literal_refs)}; aligned refs={len(aligned)}; +0x5C0 stores={len(hits)}; global refs={len(global_sites)}")
