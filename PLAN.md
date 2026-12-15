@@ -105,6 +105,8 @@
 - [x] Commit: `f4bb5086a7b1694038b314035bb68eac4c01f387` (`Trace 60 NDTP input command handlers for MSG writes`).
 - [x] Actions run №180 / ID `49595248542` запущен на этом commit; последняя проверка `queued`, artifact ещё нет.
 - [ ] После завершения run №180 скачать artifact и изучить список index/name/handler. Проверить CFG summary каждого handler, особенно функции с store displacement `+0x5DE`, вычислением адреса `0x20015496`, записью в `+0x5C0..+0x5E0`, а также вызывающие generic copy/format/setter helpers. Если ни один прямой handler не пишет MSG, перейти по их indirect calls и bulk memory operations.
+- [x] Дополнительная связь: функция `0x0804AFC0` вызывается из владельца объекта `0x0804CBB0` с `R0=0x20014EB8`. При завершении входной строки (CR/LF) она завершает строку по `object+0x66`, загружает callback из `[object+0x5C0]` в `0x0804B084` и вызывает его через `BLX R1` в `0x0804B08C` с `R0=object`. Если callback отсутствует, переходит к поиску команды по таблице `0x0805D9EC` и вызывает соответствующий handler из `0x0805DADC` в `0x0804B12E`. Таким образом, поле `+0x5C0` относится к callback входного serial/AT command parser; command handler table — отдельный путь.
+
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
