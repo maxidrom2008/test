@@ -147,7 +147,7 @@
 - [x] Helper `0x080536A8` форматирует входной аргумент в `0x200211F4` (размер 7), затем пишет halfword 0 в `0x2001F128+0x2C` и 30 в `0x2001F128+0x26`; это другой глобальный context object, не NDTP MSG `0x20015496`.
 - [x] Helper `0x0803AEE2` вызывает `0x08036782` с константными аргументами; в ограниченном CFG прямой записи MSG нет. Helper `0x080502CC` нормализует/копирует строку из `object+0x138` в глобальный буфер `0x2001EFB8` длиной 16; MSG field не затрагивается.
 - [x] В CFG `0x08053AB0` не найден прямой store с displacement >= `0x500`; остаётся косвенный вызов из таблицы `0x0805ED4C` как главный незакрытый путь.
-- [ ] Следующий шаг: декодировать 53 записи таблицы `0x0805ED4C` (stride `0x0C`: name/string pointer, handler pointer +4, match/value +8), вывести все handler targets и проследить их CFG/data-flow и indirect calls до конечных stores. Особо проверить любые обращения к `0x20015496`, `object+0x5DE`, `0x20014960` и event flags.
+- [x] Таблица `0x0805ED4C` декодирована в run №183; все callback handlers получили CFG summary. Прямых stores в MSG и больших object offsets не найдено; следующий приоритет — slot callback pointers, используемые непосредственно NDTP task handler-ом `0x08043710`.
 
 ### Следующий инструментальный шаг: secondary callback table (2026-12-15)
 
@@ -155,6 +155,14 @@
 - [x] Commit: `04cd4c412cb0bfcca55397c21ccba60c76957b55` (`Trace secondary callback table used by NDTP input parser`).
 - [x] Actions run №183 / ID `49597239671` запущен на этом commit; последняя проверка `queued`, artifact пока отсутствует.
 - [ ] После завершения run №183 изучить все пары name/handler/match и найти callback-ы, которые пишут в MSG или вызывают setter/copy helpers. Если ни один handler не пишет напрямую, проследить indirect calls и pointer destinations до конечных stores.
+
+### Результаты secondary callback table run №183 (2026-12-15)
+
+- [x] Run №183 / ID `49597239671` завершился `success`; job ID `152730437170`, все шаги успешны. Artifact ID `16905814133`, SHA-256 `5393957f9c482f45738fd39a2115192fa80dbd429da86810b2b4298ab5c45f1e`, распакован в `/tmp/fw183`; изучен `ndtp-callback-registration.md`.
+- [x] Таблица `0x0805ED4C` содержит 53 записи по 12 байт: string/name pointer `+0`, handler pointer `+4`, match/value `+8`. В ней распознаны параметры `apn`, `ipp`, `gbr`, `odo`, `sim`, `sel`, `bin`, `rver`, `trm`, `swt`, `clsp`, `clean`, `conf`, `nav`, `fil`, `mgt`, `gnss`, `gsmmode`, `ptp`, `pmd`, `per`, `pascor` и короткие ключи.
+- [x] Для всех уникальных handler targets выполнен ограниченный CFG walk (до 120 инструкций). Ни один handler не показал прямого store с displacement >= `0x500`, и ни один не пишет напрямую в `object+0x5DE`; handlers получают `R0=parsed stack buffer`, а не NDTP object pointer. Это делает данную таблицу конфигурационным parser path, а не доказанным MSG producer. Helper/indirect side effects за пределами CFG не исключены.
+- [x] На данный момент callback `0x08053AB0` и обе его диспетчеризации (`0x0805ED4C`, 53 entries; `0x0805D9EC/0x0805DADC`, 60 command entries) не дали прямого writer для `0x20015496`.
+- [ ] Следующий приоритет: проследить три slot callback fields объекта `0x20014EB8` по адресам `object+0x8` (`0x20014EC0`), `object+0x14` (`0x20014ECC`), `object+0x20` (`0x20014ED8`). NDTP task handler `0x08043710` выбирает slot pointer через `[object+0x60]`, затем загружает callback `[slot+8]` и вызывает его через `BLX R1` в `0x0804373A` с `R0=object`. Локальный scan пока не нашёл writers; нужно искать инициализацию, bulk copy, descriptor tables и indirect setters. Это наиболее прямой ещё не закрытый producer path к builder.
 ### Новые результаты продолжения после run №112 (2026-12-14)
 
 - [x] Скачан и распакован artifact run №112 (`gd32f450-analysis-report`, ID `16800351926`); прочитаны `callback-field-writers.md`, `callback-registration-trace.md`, `event-flag-efd1-trace.md`, `global-20002c51-trace.md` и `dispatch-chain-trace.md`.
