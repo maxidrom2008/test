@@ -194,10 +194,18 @@ TABLE_ENTRY = 0x0805E260
 lines += ["", "## Candidate callback record: table 0x0805E260, dynamic index 0", ""]
 for off in (0, 4, 8, 12, 16):
     lines.append(f"- 0x{TABLE_ENTRY+off:08X}: 0x{word(TABLE_ENTRY+off):08X}")
-lines += ["", "## Callback body and helper 0x08020630", ""]
-for x in ins:
-    if CALLBACK <= x.address <= 0x0804AF90 and x.id:
-        lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += ["", "## Candidate callback bodies (fixed windows; CFG boundaries still to be confirmed)", ""]
+for callback in (0x0804AC34, 0x0804AF54, 0x0804AEFC, 0x0804AF72):
+    lines.append(f"### Callback entry 0x{callback:08X}")
+    for x in ins:
+        if callback <= x.address < callback + 0x50 and x.id:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+lines += ["", "## Formatter lower-level helpers", ""]
+for helper_target in (0x0802161E, 0x08021644):
+    lines.append(f"### Helper entry 0x{helper_target:08X} (up to 0x60 bytes)")
+    for x in ins:
+        if helper_target <= x.address < helper_target + 0x60 and x.id:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
 lines += ["", "### Direct callsites of helper 0x08020630", ""]
 helper_calls = [x for x in ins if x.id and x.group(CS_GRP_CALL) and imm(x) == HELPER]
 for x in helper_calls:
