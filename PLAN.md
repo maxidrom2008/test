@@ -1799,3 +1799,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - CFG window run273 показывает отдельный thunk `0x0802C88C`: `POP.W {R4,LR}; B.W 0x08054236`. Он не связан с функцией-читателем pending flag по адресу `0x0802C894`; это два adjacent code entries.
 - `0x08054236` при `NDTP+0x5BA==0` записывает `3` в +0x5BA. Если thunk `0x0802C88C` зарегистрирован как task callback и вызывается с R0=NDTP object, он может активировать event routine без CLIP/RING path.
 - Это пока только candidate: проверить task table callback slots +0x10/+0x14/+0x18 всех 16 записей, найти запись `0x0802C88D` (Thumb pointer) и восстановить аргументы callback. Не считать state=3 runtime-фактом до подтверждения регистрации/вызова.
+
+
+### Проверка task callback thunk pointer (run №276)
+
+- `trace_dispatch_chain.py` теперь ищет Thumb pointer `0x0802C88D` и helper `0x08054237` в MOVW/MOVT, raw pointer words и dispatch windows; commit `ef6a6400bfd001976e11a9d2532aad19c190266e`.
+- Actions run №276 / ID `49833793676`, head `ef6a6400bfd001976e11a9d2532aad19c190266e`, status in_progress.
+- Runs №272–275 также остаются in_progress; после их завершения проверить task table callback field XREFs и scheduler tail, затем сверить с run276 pointer scan.
