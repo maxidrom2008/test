@@ -198,6 +198,7 @@ for target,labels in sorted(entries.items()):
 # Callback pointers installed by handler 0x0804B182 and invoked through object+0x5B8/+0x5C0.
 walk(0x0804491C,{"r0":OBJECT,"r1":0x200140B0,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804491C,))
 walk(0x0804B1FC,{"r0":OBJECT,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804B1FC,))
+walk(0x0804EC40,{"r0":OBJECT,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804EC40,))
 # Include parser itself with its proven object, stream and context registers.
 walk(0x0804AFC0,{"r0":OBJECT,"r1":0x20000078,"r4":OBJECT,"r5":0x20000078,
                  "r7":0x200140B0,"r8":NAMES,"r9":HANDLERS},0,(0x0804AFC0,))
