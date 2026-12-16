@@ -120,6 +120,10 @@ jobs:
         run: |
           python firmware-analysis/trace_ndtp_state3_paths.py
           cat firmware-analysis/ndtp-state3-paths.md
+      - name: Trace secondary two-slot scheduler and NDTP state-3 callback
+        run: |
+          python firmware-analysis/trace_two_slot_scheduler.py
+          cat firmware-analysis/two-slot-scheduler-trace.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
