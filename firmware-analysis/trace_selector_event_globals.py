@@ -30,6 +30,16 @@ TARGETS={
  "GSA context field +0xC":0x20014EB4,
  "time-update enable flag":0x20015CAD,
  "GGA parser status flag":0x2001792C,
+ "NDTP state 1->2 readiness gate":0x20017A53,
+ "NDTP state 0->4 readiness gate":0x2002614D,
+ "NDTP global state gate +4":0x2001F12C,
+ "NDTP global state counter +2":0x2001F12A,
+ "STATE handler activation flag":0x20013C96,
+ "EFD1 callback trigger bit":0x20013C8D,
+ "task callback enable slot 8":0x20013F20,
+ "task callback enable slot 9":0x20013F21,
+ "task callback period/config":0x20013F25,
+ "NDTP callback install mode companion":0x20013E6F,
 }
 ih=IntelHex(str(HEX)); mem={a:ih[a] for a in ih.addresses()}
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True; md.skipdata=True
