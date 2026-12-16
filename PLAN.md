@@ -1561,3 +1561,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - Несколько state entries перезапускают global timer/counter `0x2001F12C` значениями 10, 30, 50, 100, 200, 900 и 1800; например `0x0804CD78=200`, `0x0804CD9A=50`, `0x0804CEDC=100`, `0x0804D052=100`, `0x0804D55C=30`, `0x0804D57C=100`, `0x0804D980=10`, `0x0804DA0A=900`, `0x0804E51A=30`, `0x0804E61A=1800`. Это подтверждает timer/counter semantics; точная единица времени и decrementer пока не установлены.
 - Дополнительные state paths выставляют `NDTP+0x178=0xFF` (например `0x0804D77E`, `0x0804D2DE`), что гарантированно удовлетворяет условию >9 на следующем task pass.
 - Следствие: даже без явного modem error response, истечение state timer может привести к +0x5BA=0, после чего event routine пропускает MSG writer. Это вторая конкретная причинная ветка наряду с named error handlers.
+
+
+## RING guard and optional task-callback XREF results — run №251
+
+- Run #251 / ID `49728922255`, commit `8a7499cabc3d557deb0190628ac3e128f24cb019`, success; artifact ID `16966464170`, SHA256 `4249854fe996776de310eaf514bcaab7f9b1b7566fdadbb06e18e237dbb5cdf7`.
+- RING guard bytes `0x20013F78`, `0x20013F88`, `0x20013F98`: direct constant-proven scan found reads at `0x0804B38C` and `0x080461A2/0x080461A6/0x080461B0`, but zero writes. Their runtime values/writers remain unknown (possible indirect/owner/DMA path).
+- Task table `0x20000354`: callback fields for slot 8/9 are written at `0x08031808` (slot8 event callback `+0xF8 = 0x2000044C`) and `0x0803181C` (slot9 event callback `+0x114 = 0x20000468`). No constant-proven reads of these fields or periodic callback fields `0x20000440/0x2000045C` were found. Scheduler reads periodic callback pointers via dynamic entry pointer at `0x0803183E`, but event callback invocation is not established.
+- Together with the zero-initialized enable bytes `0x20014020/21`, this keeps optional callback `0x0802C8CC` / sentinel-31 path low priority; no evidence that it is registered or called in default configuration.
