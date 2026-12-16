@@ -67,7 +67,7 @@
 - `0x0802D9B0` инициализирует часть record A: вызывает callback at +0, записывает `0x0802D49B` в +0x18; activation path `0x0804A92A` очищает gate +0x20. Ни один из этих статически подтверждённых участков не записывает callback +0x14. Его writer остаётся открытым вопросом.
 - `0x08033866` аналогично dispatches callback `0x20000308+0x1C` при нулевом gate `+0x28`. `0x080337DE` использует соседние callback fields +0/+4/+0x0C и writes data +0x20/+0x24. Эти records добавлены в следующий focused scan.
 - Двухслотовый scheduler `0x200001FC` также вызывается main loop; +0x14 callbacks `0x20000210/0x20000238` читаются из dispatcher/peripheral handlers, но прямые writers пока не найдены.
-- Raw hit `0x0802C877` at `0x08062A7E` находится в неоднозначной Flash data/code area; без consumer это не подтверждает регистрацию. Candidate remains unproven.
+- Raw hit `0x0802C877` at `0x08062A7E` alone was ambiguous. Subsequent decompression of the actual startup RAM image confirmed the pointer in task slots 0 and 6 at +0x18; callback registration is proven.
 - `0x0802D5B4` получает persistent input word `0x20003196` и только для диапазона `0x05DC..0x09C3` записывает mode byte B=7, требуемый callback `0x0802C876` для state-3 path. Upstream source of `0x20003196` не установлен.
 - No HEX changes. The root-cause path for empty MSG still most directly points to NDTP state remaining 0, which forces reserved selector 7; the exact device-side reason needs runtime values and callback registration trace.
 
