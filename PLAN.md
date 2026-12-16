@@ -1688,3 +1688,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - Scripts обновлены: `trace_dispatch_chain.py` включает окна B1FC/B284/B360 и descriptor thunk/callback, commits `d05d0ec995dd1181e8967d13e00fd7de71341697` и `5d4bc1db3b104d6f1ebc67f09f284b4c371a65f2`; `trace_ndtp_candidate_callees.py` добавлен targets B284/B2CE/B334/ACAE/32614, commits `ebf3f8a7b2bec94b615c0e99d9f99e5f373c3d97` и `90c6a95b10ef1ed2ba9c81c0b6abffbdf6e8a2cb`.
 - `trace_selector_event_globals.py` теперь дополнительно сканирует global callback slots `0x20014668` (+0x5B8) и `0x20014670` (+0x5C0), commit `0480265ea2739f6db2c5135c0bd4707a8842ac4d`. Результат покажет все constant-proven reads/writes; затем надо сопоставить read sites с dispatch/call sites.
 - HEX не изменялся.
+
+
+### Результат CFG для global callback 0x0804B1FC (run №263)
+
+- Run №263 / ID `49828950918`, commit `ebf3f8a7b2bec94b615c0e99d9f99e5f373c3d97`, job `153531431047` success; artifact `17016080909`, SHA256 `b523ea923713161e0bbec0aeb932cb7962b75ba73837afcca439d0a4a72341ad`.
+- CFG out-of-line block `0x0804B284..0x0804B342` подтверждает: callback `0x0804B1FC` читает строку из global object+0x13C; при первом символе `'1'` вызывает `0x0803AEFE`; затем вычисляет флаг по второму символу: `(char[1]=='1')` даёт 1, иначе 0, и пишет его в `0x20017A68` по `0x0804B2CE`.
+- После подготовки/копирования строки callback читает этот global flag в `0x0804B334`. При ненулевом значении вызывает `0x0804ACAE`, иначе `0x080536D4`.
+- `0x0804ACAE` — tail thunk в descriptor dispatcher `0x08032FD0` с descriptor `0x0805C304`; descriptor содержит +0x14=`0x08032615` (callback `0x08032614`) и +0x18=`0x20002C70`. Функция `0x08032614` пока не разобрана; она может быть частью selector/event chain.
+- MOVW/MOVT scan в run263 нашёл materialization callback pointer `0x0804B1FD` в `0x0804B1E2`, но не нашёл materialization `0x0802C7D5`. Это подтверждает установку global callback, но не invocation sentinel30 consumer.
+- Важно: `0x0804B1E6` пишет в global slot `0x20014670` (base `0x200140B0` +0x5C0), не в NDTP slot `0x20015478`. Callback `0x0804B1FC` и его flag path не считать прямым NDTP MSG writer.
+- Следующий шаг: trace global slot `0x20014670` read/call sites и полностью разобрать `0x08032614`; затем установить, какой selector/state реально ставится descriptor callback и есть ли путь к event routine `0x0803EBF0`.
