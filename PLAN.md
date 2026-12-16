@@ -1796,9 +1796,9 @@ Workflow запускается при изменениях в `firmware-analysi
 
 ### Новый task callback candidate 0x0802C88C → 0x08054236
 
-- CFG window run273 показывает отдельный thunk `0x0802C88C`: `POP.W {R4,LR}; B.W 0x08054236`. Он не связан с функцией-читателем pending flag по адресу `0x0802C894`; это два adjacent code entries.
-- `0x08054236` при `NDTP+0x5BA==0` записывает `3` в +0x5BA. Если thunk `0x0802C88C` зарегистрирован как task callback и вызывается с R0=NDTP object, он может активировать event routine без CLIP/RING path.
-- Это пока только candidate: проверить task table callback slots +0x10/+0x14/+0x18 всех 16 записей, найти запись `0x0802C88D` (Thumb pointer) и восстановить аргументы callback. Не считать state=3 runtime-фактом до подтверждения регистрации/вызова.
+- Первоначальная трактовка `0x0802C88C` как самостоятельного thunk/callback была неточной. Полная CFG показывает, что `0x0802C876` — функция pending-state callback, а `0x0802C88C` — её epilogue (`POP.W {R4,LR}; B.W 0x08054236`), не отдельная task entry.
+- `0x08054236` сам формирует глобальный NDTP base `0x20014EB8`, читает +0x5BA и записывает `3` только если поле равно 0. Caller R0 не является обязательным NDTP pointer: helper перезаписывает R0 своим глобальным base.
+- Candidate function `0x0802C876` остаётся недоказанно зарегистрированной: raw Thumb pointer `0x0802C877` найден только в opaque Flash data по `0x08062A7E`, без доказанного consumer. Не считать state=3 штатным runtime-путём.
 
 
 ### Проверка task callback thunk pointer (run №276)
@@ -1825,5 +1825,18 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Scheduler передаёт callback через регистр R0, указывающий на task-record counter/context (в ветке loop он формируется как record+4), а не доказанный NDTP base `0x20014EB8`. Поэтому даже совпадение callback не доказывает NDTP argument.
 - [x] Кандидат `0x0802C88C → 0x08054236` остаётся отдельной недоказанной гипотезой: thunk не найден в исследованных task callback pointer materializations/raw words. Helper `0x08054236` действительно может записать 3 в NDTP `+0x5BA`, если R0 указывает на NDTP и поле равно 0, но task-table registration и корректный аргумент не подтверждены.
 - [x] Уточнение по охвату: task-table scan охватывает найденный scheduler loop (16 records, stride `0x1C`) и поля +0x0C/+0x10/+0x14/+0x18. Отсутствие pointer в исследованных raw/MOVW/MOVT references не исключает произвольные runtime stores, aliasing или другой dispatcher; не объявлять thunk глобально unreachable.
-- [ ] Следующий шаг: восстановить и проследить writers полей task records slot 8/9 и их gating conditions; затем проверить, какие события приводят к вызову `0x0802C8CC` и влияет ли его call chain на NDTP object или только на EFD1/global event flow. Параллельно продолжить caller/registration trace `0x0802C88C` и argument provenance к `0x08054236`.
+- [x] Writers/gates task slots 8/9 проверены: config bytes `0x20014020/21` включают запись callback `0x0802C8CD` при bit 2; это EFD1 callback, не state-3 helper. Startup clear и range validation также найдены.
+- [ ] Следующий шаг: проследить source `0x20002C51` и event-class values, которые попадают в MSG event routine; отдельно продолжить доказательство dynamic registration/reachability `0x0802C876` и sentinel consumer `0x0802C7D4`.
 - [x] HEX не изменялся; выводы основаны на статическом анализе и artifacts runs №272–276, без runtime-трассы физического устройства.
+
+### Уточнение корневой цепочки MSG: main-loop state gate и reserved selector 7 (2026-12-16)
+
+- [x] `0x08058700` — повторяющийся main-loop dispatcher. В каждом проходе он вызывает `0x0803EA34` (`BL` в `0x08058742`), затем `0x08035A72` (`BL` в `0x08058750`) и далее продолжает цикл с `0x08058700`.
+- [x] `0x0803EA34` — отдельный state-gate/selector-producer. Он читает NDTP+0x5BA в `0x0803EAFE`. При state=0 вызывает `0x0804A14C`, затем записывает selector 7 в `0x20014960` в `0x0803EB5A`. При ненулевом state не выставляет selector 7 и вместо этого активирует NDTP+0x664/continuation path.
+- [x] `0x0803EBF0` — отдельная MSG event routine; она не читает NDTP+0x5BA в собственной CFG. RTC caller `0x08035A72` вызывает её, если TIME mode helper `0x08039DC4` возвращает true (mode 0 или 3) и pending event flag `0x2001E274` установлен. Дополнительный NMEA caller tail-branches из `0x0804F4FC` при совпадении event source и event mask.
+- [x] В `0x0803EBF0` selector 7 явно уходит в special branch `0x0803F072`; selector 31 имеет отдельную sentinel branch. Только selector 1..6 и 8..28 достигают MSG store `0x0803F04C`. Следовательно, проверка `selector<=28` не полна без исключения 7.
+- [x] Уточнено прежнее описание guard: сам `0x0803F04C` не проверяет +0x5BA напрямую. State влияет на MSG косвенно: main-loop state gate при нуле force-selects 7, а event routine этот selector не записывает. При активном state всё равно требуются допустимый selector и RTC/NMEA event.
+- [x] Наиболее конкретная конфигурационная причина state=0 остаётся прежней: `ic=0` или активная непустая whitelist запись `pst%d/pnum%d`, не совпадающая с нормализованным CLIP; при такой записи CLIP не активирует state, а generic RING suppressed.
+- [x] Focused scan `trace_ndtp_state3_paths.py` добавлен и прошёл CI run №279 / ID `49861379170` (success), artifact `17029053120`; direct state-3 helper tails найдены в `0x0802C84E`, `0x0802C890`, `0x08053672`. Raw `0x0802C877` найден только внутри opaque Flash data `0x08062A7E`; consumer не установлен. `0x0802C8CD` формируется в task init и регистрируется в slots 8/9; это другой callback.
+- [ ] Run №280 / ID `49862935057` (добавлены main-loop/MSG event windows и globals) — дождаться завершения и проверить artifact. Run №281 после документационного update также проверить.
+- [x] HEX не менялся; это статическая трассировка. Для доказательства конкретного device runtime branch нужны значения NDTP+0x5BA, selector `0x20014960`, selector source `0x20002C51`, `ic/pst/pnum`, TIME mode и event flags непосредственно во время входящего события.
