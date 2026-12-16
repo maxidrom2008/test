@@ -1287,3 +1287,32 @@ Workflow запускается при изменениях в `firmware-analysi
 - `0x0804F492` сначала проверяет TIME mode через `0x08039DC4` (разрешены режимы, отличные от 0 и 3), затем проверяет byte `0x2001E273` через `0x08039DE0`. Далее handler выставляет bit0/bit1 в `0x20017920` для кодов 1/2. Только когда оба бита установлены, owner check `[0x20014E98] == [0x2001DF58]` проходит и прочие проверки успешны, он выставляет bit2 и вызывает `0x0803EBF0`.
 - Это уточняет необходимую цепочку: валидный TIME mode + ненулевой `0x2001E273` + успешные GGA и RMC parsing + owner/state match + selector `<=28). Если GGA или RMC не приходит/не парсится, либо любой gate не проходит, этот NMEA path не обновляет NDTP MSG. GSA/GSV сами по себе не запускают common callback.
 - Следующий анализ: добавить GGA parser `0x0804F610` в candidate-callee trace; выяснить writer `0x2001E273`, runtime значения `0x20017920`, `0x20014E98`, `[0x2001DF58]` и происхождение TIME mode. Не делать вывод о фактическом GPS reception без runtime trace/log.
+
+
+## Selector gates: RECEIVE, EFD1, RTC-valid flag and NMEA GGA/RMC — runs №210–214 (2026-12-16)
+
+- [x] Run №210 / ID `49715664687`, commit `41a488bdb4e53e9151aefa576a2e793403b82690`, job `153146633655`, artifact `16961907002`, SHA256 `850506b89a3a8c37c9c72955b03a65e9178ac2629f59e5db3dce871fa56fae88`, success.
+- [x] Candidate-body trace подтверждает `0x0804B1FC` — callback для modem-command handler `RECEIVE` (index 7). В альтернативной ветке по адресу `0x0804B222` управление идёт в блок `0x0804B284`; этот блок проверяет payload и в `0x0804B2CE` записывает в `0x20017A68` 1 только если второй байт payload равен ASCII `'1'`. Не путать этот store с линейным body до общего return в `0x0804B282`: это CFG-альтернативная ветка той же callback routine.
+- [x] `0x0802C7D4` читает `0x20017A68`; если flag ненулевой и NDTP `+0x5BA<=1`, очищает flag, записывает selector 30 в `0x20014960` и вызывает `0x08042728/0x0804ACAE`. 30>28, поэтому NDTP MSG store пропускается. Однако у `0x0802C7D4` нет найденного direct BL/BLX caller или статической raw Thumb-pointer reference; runtime reachability этой ветки пока не доказана. Другие writers `0x0802C802/0x0802CA0E` очищают receive flag; `0x0804EE8A` также очищает его.
+- [x] Run №212 / ID `49715805119`, commit `497eb20fc7ac58a4f3897a157655a024e64a391c`, job `153147100708`, artifact `16962001354`, SHA256 `b18e93c8dcdf5112929bbdb8260886b026dca25cd757d7fa729e2c0ea07b237e`, success. Multi-global XREF scan добавлен в `firmware-analysis/trace_selector_event_globals.py`.
+- [x] Global XREF scan подтвердил writers:
+  - `0x20017A68`: set в `0x0804B2CE`, clears в `0x0802C802`, `0x0802CA0E`, `0x0804EE8A`.
+  - `0x2001EFD1`: set в `0x0803BF10`, clears в `0x0803EF1E` и `0x0803EF68`. Callback `0x0803BF06` вызывается через scheduler callback `0x0802C8CC`; при EFD1=1 event handler выставляет selector 31 (sentinel) и MSG store пропускается.
+  - `0x2001E274`: conditional set в `0x08039DBE`, clears в `0x08035A88` и `0x08039B7A`.
+  - `0x2001404E` TIME mode: записи `0x08042FD8` и `0x08054664`; чтения в RTC/NMEA gate helpers.
+  - `0x20013E6E` SEL mode: writer `0x0805313C`.
+  - `0x20014020/0x20014021` config i flags: writers `0x08042F32`, `0x08042F40`, `0x08058F26`.
+  - `0x20017920` GGA/RMC callback mask: writes `0x0804F4BC`, `0x0804F4E4`, `0x0804F4F6`, `0x0804F506`.
+  - `0x20014E98` owner pointer: только один constant-proven read `0x08050B8C`; writer не найден. `[0x2001DF58]` читается в `0x08042A3E`, `0x0804F4D0`, `0x08050B90`; direct writer не найден.
+- [x] Run №214 / ID `49716606368`, commit `f303089629226138586a0a0e63963e0832dfcee6`, job `153149760989`, artifact `16961747087`, SHA256 `f0fe3beefd35c617146885f7e57a4d0da18afd1cb724accd003903c28e3293be`, success. Важнейшая находка: byte `0x2001E273`, который проверяет `0x08039DE0`, не только читается — его set/clear пути найдены:
+  - clear в `0x08052400`;
+  - set в `0x080525B0` после успешного `0x08039DEC` time update;
+  - оба stores находятся в routine `0x08052350`.
+- [x] `0x08052350` вызывается modem response handlers:
+  - `0x08041EB0` — table index 52, response `CCLK`, callsite `0x08041F22`, R0=1;
+  - `0x08042864` — table index 53, response `CNTP`, callsite `0x080428D6`, R0=1.
+  После успешного разбора и при разрешающем global enable `0x20015CAD!=0` routine выставляет `0x2001E273=1`; mode2 call из `0x080454C8` очищает flag. Следовательно, NMEA callback gate зависит не только от TIME mode, но и от успешного CCLK/CNTP time response.
+- [x] Совокупный доказанный NMEA event gate: parser object `0x2001789C` с table `0x0805ECB4`; GGA entry (handler `0x0804F610`, callback `0x0804F492`, return code 1) и RMC entry (handler `0x0804F7E2`, тот же callback, return code 2). Callback `0x0804F492` требует TIME mode не 0/3, `0x2001E273!=0`, оба GGA/RMC bits в `0x20017920`, затем owner equality `[0x20014E98]==[0x2001DF58]`; только после этого вызывает `0x0803EBF0`, где selector проходит порог <=28 и записывается в MSG.
+- [ ] Следующий шаг: выяснить writers/инициализацию `0x20015CAD`, runtime значения owner pointer `0x20014E98` и `[0x2001DF58]`, а также точный источник selector перед `0x0803F018`. Проверить scheduler path к sentinel31 и reachability `0x0802C7D4`; не считать sentinel30 активным без доказанного caller.
+- [ ] Runs №215/216 добавляют глобальный scan для `0x20015CAD`/`0x2001792C` и подробный callee trace для CCLK/CNTP/NMEA parser/time update functions; проверить после завершения.
+- Firmware HEX не изменялся.
