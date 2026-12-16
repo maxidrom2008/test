@@ -1752,3 +1752,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] XREF для global address `0x20014670` (base `0x200140B0`+0x5C0) нашёл writes `STRH` в `0x08049232/0x08049328` и callback-pointer store `STR.W` в `0x0804B1E6`; reads только `LDRH` в `0x08049280/0x080492E0`. Ни одного constant-proven word read или BLX через global slot не найдено. Поэтому invocation callback `0x0804B1FC` через этот slot **не доказан**; его flag store `0x20017A68` пока не считать активным runtime path.
 - [x] Global slot `0x20014668` (+0x5B8) отличается: есть word reads `0x0804AFFC/0x0804B026`, а `0x0804B026` загружает callback для BLX `0x0804B02E`; writers `0x0804217E/0x08049CC4/0x0804B036/0x0804B1F4/0x0804B5E2/0x0804B642`. Это реальный global callback field, его targets ещё нужно восстановить.
 - [ ] Вывод: global callback `0x0804B1FC` — пока потенциально мёртвая/неиспользуемая ветка (store найден, вызов не найден); продолжить по реальному slot +0x5B8 и по scheduler/event flag `0x20000168`. Не смешивать с NDTP callback +0x5C0.
+
+
+### Результаты run №267 — XREF динамических descriptor arrays
+
+- [x] Run №267 / ID `49830720861`, commit `5104625c50546c8a97230710fe265016af59f5fe`, conclusion success; artifact `17016496526`, SHA256 `96693889cc5958e9e1f4b987534ce62ee5210c68e9d3ed3286bd0c366144991e`.
+- [x] Source array writes: `0x20002C70` stores в `0x08033044/0x08042738/0x0805371E/0x080537E6`; `0x20002C74` stores в `0x08053730/0x080537F2`; `0x20002C78` stores в `0x08033048/0x0804273C/0x08053732/0x080537F6`; `0x20002C7C` stores в `0x0803304A/0x08053740/0x080537FA`. Constant-proven reads source array не нашлись, поскольку dispatcher получает base через descriptor field +0x18; не считать это отсутствием чтения.
+- [x] Copy array: slot0 `0x20002C80` reads в `0x08031BFC/0x08031DC0`, writes в `0x08033010`; slot1 `0x20002C84` не имеет constant-proven access; slot2 `0x20002C88` имеет 15 writes (включая selector updater `0x08043970` и другие event/UI updates); slot3 `0x20002C8C` имеет 7 writes. Эти слоты выглядят как динамические context/data pointers; определить семантику по consumers.
+- [x] Active descriptor pointer `0x20002C0C` не имеет constant-proven access в этом scan; dispatcher store/load идёт через R0/descriptor alias.
+- [ ] Следующий шаг: disassemble consumers `0x08031BFC/0x08031DC0`, indexed writer `0x08033010`, source writers `0x08033044/0x08042738/0x0805371E/0x080537E6`; проверить, могут ли они вызывать `0x0802C7D4` или лишь обновляют UI data.
+- [ ] Runs №268/269/270/271 продолжаются; их artifacts должны включить scheduler windows и новые candidate targets. HEX не изменялся.
