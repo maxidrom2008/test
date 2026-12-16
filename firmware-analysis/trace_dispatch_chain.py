@@ -89,7 +89,7 @@ for i,x in enumerate(ins):
     for y in ins[i+1:i+5]:
         if not y.id: continue
         if y.mnemonic.lower().startswith(("blx","bx")) and y.operands and y.operands[0].type==ARM_OP_REG and y.operands[0].reg==dst:
-            indirect_sites.append((x,y,disp,reg(ops[1].mem.base)))
+            indirect_sites.append((x,y,disp,md.reg_name(ops[1].mem.base)))
             break
 for x,y,disp,base in indirect_sites:
     lines.append(f"- load 0x{x.address:08X}: {x.op_str} (base {base}, displacement 0x{disp:X}) -> {y.mnemonic} at 0x{y.address:08X}")
