@@ -21,6 +21,9 @@ if addrs:
 ins=[]
 for s,e in runs: ins.extend(md.disasm(bytes(mem[a] for a in range(s,e)),s))
 ins.sort(key=lambda x:x.address)
+def read_n(a,n):
+    if any((a+i) not in mem for i in range(n)): return None
+    return sum(mem[a+i]<<(8*i) for i in range(n))
 targets={0x0802C8CC:"EFD1 event-flag setter wrapper",0x0803BF06:"set EFD1 flag",0x0802C7D4:"selector sentinel-30 producer",0x0803EB4C:"selector-7 producer",0x0803F6D0:"selector-reset path",0x08053224:"selector-to-event-state thunk",0x08032FD0:"thunk tail target",0x0803ED00:"large event/state routine window",0x0803EE70:"event routine internal state handler",0x0803F018:"message-code range gate",0x08034004:"NDTP builder",0x08043710:"NDTP task"}
 lines=["# Dispatch-chain static trace","",f"Input: {HEX.name}; {len(ins)} decoded instructions; {len(runs)} contiguous Flash ranges.","","## Direct control-flow references to candidate addresses",""]
 refs=[]
