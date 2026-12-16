@@ -1444,3 +1444,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Found NDTP object+0x5C0 callback writes: `0x0804B168` clear, `0x0804B1E6` installs `0x0804B1FC`, `0x08053AA8` installs `0x08053AB0`; descriptor setter `0x0804E7E4` also installs one of four known callbacks. All targets inspected, none writes MSG.
 - [ ] Manual CFG comparison found one remaining branch gap: store `0x0804B1F4` sets object+0x5B8 to `0x0804491D` on the alternate branch from `0x0804B1D2`. The current branch walker missed this unconditional B target. Script updated to follow Thumb B/Bcc/CBZ/CBNZ by mnemonic, not only Capstone group membership. New run №230 pending.
 - Firmware HEX не изменялся.
+
+
+## Дополнительные state-machine helpers из seeded call inventory
+
+- [x] `0x080432E4` (caller `0x0804D224`, R0=NDTP object) читает object+0x6B4 и global `0x20013C78`, формирует диагностическую строку через `0x0804E800`; stores в MSG нет.
+- [x] `0x08042416` (caller `0x0804D1A8`, object pointer в R1) фактически читает global flag `0x20017A53`, инвертирует bit0 и возвращает; object pointer не используется. Следующий entry `0x08042426` — отдельная функция, меняющая object+0x604/+0x660, не MSG.
+- [x] `0x0804A7AA` читает object+0x6B4, ограничивает индекс и возвращает function pointer из Flash table `0x0805BAD4`; stores отсутствуют.
+- [x] `0x08055CD2` (caller `0x08055E44`) вычисляет per-index record `base + ((index&0x7F)*0x1C)` и пишет только offsets +0xD8/+0xDC/+0xE0/+0xE8; MSG +0x5DE не затрагивает.
+- [x] В `0x0804D190` owner state machine прослежены TBH state paths; они меняют +0x5BA/+0x5BC, counters и global continuation pointer, не MSG. Callback index dispatch через `0x0804A7AA` также не writer.
