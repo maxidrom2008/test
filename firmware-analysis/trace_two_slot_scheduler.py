@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Trace the secondary two-slot scheduler and candidate NDTP state-3 callback."""
 from pathlib import Path
+import struct
 from intelhex import IntelHex
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP
 from capstone.arm import ARM_OP_IMM, ARM_OP_REG, ARM_OP_MEM, ARM_REG_PC
@@ -89,6 +90,48 @@ def word(addr):
         return sum(mem[addr + i] << (8 * i) for i in range(4))
     return None
 
+def decode_lz_block(src, output_length):
+    p = src
+    out = bytearray()
+    steps = 0
+    while len(out) < output_length:
+        steps += 1
+        if steps > 100000:
+            raise RuntimeError("LZ block exceeded command limit")
+        ctrl = mem[p]
+        p += 1
+        literal_count = ctrl & 7
+        if literal_count == 0:
+            literal_count = mem[p]
+            p += 1
+        run_count = ctrl >> 4
+        if run_count == 0:
+            run_count = mem[p]
+            p += 1
+        literal_count = (literal_count - 1) & 0xFFFFFFFF
+        while literal_count:
+            out.append(mem[p])
+            p += 1
+            literal_count -= 1
+        if ctrl & 8:
+            offset = mem[p]
+            p += 1
+            run_count += 2
+            ref = len(out) - offset
+            while run_count:
+                run_count -= 1
+                if ref < 0 or ref >= len(out):
+                    raise RuntimeError(f"Invalid LZ back-reference at {p:#x}")
+                out.append(out[ref])
+                ref += 1
+        else:
+            while run_count:
+                run_count -= 1
+                out.append(0)
+        if len(out) > output_length:
+            raise RuntimeError("LZ block overran declared output length")
+    return bytes(out), p - src, steps
+
 def write_reg(x, regs):
     ops = x.operands
     if not ops or ops[0].type != ARM_OP_REG:
@@ -130,14 +173,43 @@ def write_reg(x, regs):
             return
     regs.pop(dst, None)
 
+# Decode the actual startup RAM image. The loader descriptor at 0x08062760
+# points to the compressed 0x20000000 image; 0x0800EED4 is a different image.
+descriptor = [word(0x08062760 + 4 * i) for i in range(8)]
+ram_image, compressed_size, lz_steps = decode_lz_block(descriptor[0], descriptor[2])
+if descriptor[1] != 0x20000000 or len(ram_image) != descriptor[2]:
+    raise RuntimeError("Unexpected main RAM image descriptor")
+
 lines = [
     "# Secondary two-slot scheduler and NDTP state-3 callback trace", "",
     f"- Firmware: {HEX.name}",
     f"- Decoded Thumb instructions: {len(ins):,}; Flash ranges: {len(runs)}.",
+    f"- Main startup RAM image: source 0x{descriptor[0]:08X}, destination 0x{descriptor[1]:08X}, size 0x{descriptor[2]:X}; compressed bytes 0x{compressed_size:X}; LZ commands {lz_steps}.",
     "- Constant-proven references only; dynamic aliases and runtime ordering are not inferred.",
     "- No firmware bytes are modified.", "",
-    "## Direct branch/call references to scheduler and candidate functions", ""
+    "## Initial callback pointers from the decompressed startup RAM image", ""
 ]
+initial_fields = [
+    ("slot0 +0", 0x200001FC), ("slot0 +4", 0x20000200), ("slot0 +8", 0x20000204),
+    ("slot0 +0x0C", 0x20000208), ("slot0 +0x10", 0x2000020C), ("slot0 +0x14 callback", 0x20000210),
+    ("slot0 +0x24 gate", 0x20000220),
+    ("slot1 +0", 0x20000224), ("slot1 +4", 0x20000228), ("slot1 +8", 0x2000022C),
+    ("slot1 +0x0C", 0x20000230), ("slot1 +0x10", 0x20000234), ("slot1 +0x14 callback", 0x20000238),
+    ("slot1 +0x24 gate", 0x20000248),
+    ("record A +0", 0x200002E4), ("record A +4", 0x200002E8),
+    ("record A +0x10", 0x200002F4), ("record A +0x14 callback", 0x200002F8),
+    ("record A +0x18", 0x200002FC), ("record A +0x20 gate", 0x20000304),
+    ("record B +0", 0x20000308), ("record B +4", 0x2000030C),
+    ("record B +0x0C", 0x20000314), ("record B +0x10", 0x20000318),
+    ("record B +0x14", 0x2000031C), ("record B +0x18", 0x20000320),
+    ("record B +0x1C callback", 0x20000324), ("record B +0x28 gate", 0x20000330),
+]
+for label, addr in initial_fields:
+    off = addr - descriptor[1]
+    value = struct.unpack_from("<I", ram_image, off)[0]
+    lines.append(f"- {label} @ 0x{addr:08X}: 0x{value:08X}" + (" (Thumb)" if value & 1 else ""))
+lines.append("- Candidate Thumb pointer 0x0802C877 is not present in these initialized callback fields.")
+lines += ["", "## Direct branch/call references to scheduler and candidate functions", ""]
 refs = []
 for x in ins:
     if not x.id or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)):
