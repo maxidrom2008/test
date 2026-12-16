@@ -1783,3 +1783,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `trace_selector_event_globals.py` теперь отслеживает callback/data fields +0x0C/+0x10/+0x14/+0x18 во всех 16 task records; commit `f2eccaf005de4b72cc4b62ea11cc82f19a8b7e6e`.
 - [x] `trace_dispatch_chain.py` расширен окном scheduler tail `0x08031910..0x08031990`; commit `99a690f8e8269f071f72d9c36b3871e1ff7b0568`.
 - [ ] Следующий критерий: определить, какой из task record callback pointers вызывает `0x0802C7D4` или его wrapper; если ни один слот не содержит этого pointer и нет direct call, sentinel30 consumer можно считать statically unreachable на найденных task-dispatch paths.
+
+
+### Следующий scan task-table registration и pending reader (2026-12-16)
+
+- [x] `trace_ndtp_candidate_callees.py` добавлены targets `0x0802C88C/0x0802C89E` для reader pending flag; commit `2dee61fd564b6231e715a2970980a4d4a12d761a`.
+- [x] `trace_dispatch_chain.py` добавлено окно `0x0802C88C..0x0802C8CC`; commit `57dc33a46fd02d339f8a5b8b6e3f8c939e758072`.
+- [x] `trace_selector_event_globals.py` расширен на 64 поля task records: offsets +0x0C/+0x10/+0x14/+0x18 для 16 slots от `0x20000354`; commit `f2eccaf005de4b72cc4b62ea11cc82f19a8b7e6e`.
+- [x] `trace_dispatch_chain.py` дополнено окно scheduler tail `0x08031910..0x08031990`; commit `99a690f8e8269f071f72d9c36b3871e1ff7b0568`.
+- [ ] Runs №272 / ID `49832890974` (candidate targets), №273 / ID `49832917202` (pending-reader window), №274 / ID `49833164166` (all task-slot XREFs), №275 / ID `49833187835` (scheduler tail) — проверить завершение и artifacts. После этого восстановить все task callback pointers и найти/исключить вызов `0x0802C7D4`.
