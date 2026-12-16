@@ -1478,3 +1478,17 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Run №229 / ID `49721969354`, commit `8e7f7c2e76665cc0024e90fb77073cb72b0b2d39`, job `153167442616`, artifact `16964842377`, SHA256 `6f62ca1849d8b682645ad6614042df56b8381c61b8256b411628b19758fe218b`, success.
 - [x] Candidate report включил четыре callback targets global stream context: `0x08048D08`, `0x08048D1E`, `0x0802E6E0`, `0x0802E6EC`, а также helper `0x0802D160`. Их effects совпадают с ручной проверкой: global context/stream buffer/object+0x6D0; MSG +0x5DE не затрагивается.
 - [x] Ветка global stream callback не является источником NDTP MSG.
+
+
+## Найден действительный writer NDTP MSG — run №230 (2026-12-16)
+
+- Actions run #230 / ID `49722105907`, commit `717f24afacaf18cc8a699cbe160209747ca42917`, завершился `success`; artifact ID `16964118421`, SHA256 `63a3df8291ab90871ebf57aa479f4660201880eec376fa5489df42c358aa02ca`.
+- **Критическое исправление прежнего вывода:** `0x0803F04C` — реальный writer NDTP MSG. Перед store R8 переопределяется в `0x20014EB8` (MOVW в `0x0803EE80`, MOVT в `0x0803EE94`); R8 далее не меняется до store. Поэтому `STRB.W R0,[R8,#0x5DE]` записывает именно `0x20015496`. Прежняя интерпретация этого store как записи в отдельный объект `0x2001DF58` была ошибочной из-за пропуска последующего переопределения R8.
+- Путь условный: `0x0803F018` читает selector `0x20014960`, `0x0803F01A` сравнивает с `0x1C` (28), `0x0803F01C` уходит мимо writer при значении >28. При значении 0..28 store выполняется, после чего увеличивается NDTP object+0x658.
+- CFG/provenance writer: `0x0803EBF0` в начале имеет context `0x2001DF58`, но в reachable CFG перед writer переопределяет R8 на NDTP base `0x20014EB8`; builder `0x08034032` читает этот же байт `[R5+0x5DE]`.
+- Selector XREF подтверждает 7 static writers в `0x20014960`: `0x0802C80E` пишет 30 (0x1E) при ненулевом `0x20017A68` и `NDTP+0x5BA <= 1`; `0x0802C83A` пишет 7 при `0x20013E6E == 1`; `0x0803EB5A` пишет 7 после вызова `0x0804A14C`; `0x0803EF6E` пишет 31 (0x1F), если event flag `0x2001EFD1 == 1`; `0x0803F06E` очищает selector в 0; `0x0803F74E` также пишет 0; `0x0805323E` копирует selector `0x20002C51`.
+- Следовательно, sentinel values 30/31 намеренно исключаются проверкой `<=28`; это объясняет, почему на соответствующих ветках MSG не обновляется. Пока не доказано, какая из ветвей/последних записей выполняется в конкретном runtime-сценарии.
+- Event flag `0x2001EFD1` имеет setter `0x0803BF10` (пишет 1), а event routine сбрасывает его в `0x0803EF68`; при чтении flag=1 routine записывает selector=31 в `0x0803EF6E`. Это сильный кандидат на sentinel path, требует caller/condition trace.
+- Дополнительно CFG-разбор NDTP task slot handler `0x08043710` установил три callback targets в slot+8: `0x0803DF0E`, `0x08036588`, `0x0803DE8E`. Их исследованные тела обновляют только object+0x5EC/+0x5F6/+0x5F8 или проверяют slot state; MSG +0x5DE не затрагивают.
+- Firmware HEX не изменялся. Это статическое доказательство writer и guard, но не доказательство конкретного runtime selector value.
+- Следующий шаг: восстановить callsites/conditions для всех writers `0x20014960`, в первую очередь caller `0x0803BF10` (кто поднимает EFD1), ветви `0x0802C7D4` (sentinel 30), и `0x08053224`/descriptor table `0x0805C624..` (копирование `0x20002C51`). Затем проследить порядок вызовов до builder `0x08034004` и определить последнее значение selector перед `0x0803F018`.
