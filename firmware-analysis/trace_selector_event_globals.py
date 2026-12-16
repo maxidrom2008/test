@@ -30,7 +30,7 @@ TARGETS={
  "GGA parser status flag":0x2001792C,
  "NDTP state 1->2 readiness gate":0x20017A53,
  "NDTP state 0->4 readiness gate":0x2002614D,
- "NDTP global state gate +4":0x2001F12C,
+ "NDTP global timer field +4":0x2001F12C,
  "NDTP global state counter +2":0x2001F12A,
  "STATE handler activation flag":0x20013C96,
  "EFD1 callback trigger bit":0x20013C8D,
@@ -38,6 +38,14 @@ TARGETS={
  "task callback enable slot 9":0x20014021,
  "task callback period/config":0x20014025,
  "NDTP callback install mode companion":0x20013E6F,
+ "RING guard status slot 0":0x20013F78,
+ "RING guard status slot 1":0x20013F88,
+ "RING guard status slot 2":0x20013F98,
+ "task table base":0x20000354,
+ "task slot 8 periodic callback":0x20000440,
+ "task slot 8 event callback":0x2000044C,
+ "task slot 9 periodic callback":0x2000045C,
+ "task slot 9 event callback":0x20000468,
 }
 ih=IntelHex(str(HEX)); mem={a:ih[a] for a in ih.addresses()}
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True; md.skipdata=True
