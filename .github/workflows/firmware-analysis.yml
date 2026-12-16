@@ -157,7 +157,9 @@ jobs:
             firmware-analysis/ndtp-object-callbacks.md
             firmware-analysis/ndtp-callback-registration.md
             firmware-analysis/ndtp-callback-tables.md
-            firmware-analysis/ndtp-state3-paths.md\n            firmware-analysis/fixed-hex-validation.md
+            firmware-analysis/ndtp-state3-paths.md
+            firmware-analysis/two-slot-scheduler-trace.md
+            firmware-analysis/fixed-hex-validation.md
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
           if-no-files-found: error
           retention-days: 30
