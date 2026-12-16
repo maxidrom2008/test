@@ -48,14 +48,14 @@
 ## Дополнительная оценка sentinel-30 consumer
 
 - Функция `0x0802C7D4` действительно содержит ветку, которая при `0x20017A68!=0` и NDTP+0x5BA<=1 записывает selector 30 в `0x20014960`.
-- Однако dispatch-chain scan не нашёл прямого BL/BLX caller и не нашёл ни одного raw Thumb pointer `0x0802C7D5` во Flash. В отчёте `dispatch-chain-trace.md` это явно отмечено как `no raw occurrence`.
-- Поэтому статическая reachability `0x0802C7D4` не подтверждена; считать sentinel30 реальной причиной можно только после обнаружения dynamic RAM callback/descriptor path. Это понижает его приоритет относительно прямо достижимых CLIP/RING, modem-error и timeout state paths.
+- Raw Flash pointer scan не нашёл `0x0802C7D5`, но это оказалось ограничением поиска: callback pointers находятся в сжатом startup RAM image. Декомпрессия блока `0x080628C0 -> 0x20000000` подтвердила `0x0802C7D5` в task slots 0 и 6, поле +0x10; значит, `0x0802C7D4` statically registered and reachable через scheduler.
+- Следовательно, selector-30 branch в `0x0802C7D4` является реальным условным путём, если `0x20017A68 != 0` и NDTP state <=1. Сам факт установки `0x20017A68` на устройстве остаётся отдельным runtime-вопросом.
 
 ## Уточнение state-3 helper и callback reachability (2026-12-16)
 
 - Helper `0x08054236` действительно использует глобальный NDTP base `0x20014EB8` (он сам формирует base в R0), читает +0x5BA и записывает 3 только при нулевом state. Значение R0, переданное его caller, не является NDTP pointer и helper его перезаписывает.
 - Найденные direct tails в helper: `0x0802C84E`, `0x0802C890`, `0x08053672`. Последний находится в pending-zero handler `0x08053654`, который вызывается из `0x0802C8B8`.
-- Эти callsites принадлежат candidate functions `0x0802C7D4` и `0x0802C876`; их регистрация пока не доказана. Raw Thumb word `0x0802C877` встречается по `0x08062A7E` внутри неоднозначного Flash data/code blob `0x08062800..0x08062B00`; другие pointer-like words в blob не доказывают callback table. Consumer не установлен, поэтому этот hit не подтверждает регистрацию. Pointer `0x0802C7D5` в проверенном raw scan не найден. Отдельно обнаружен второй scheduler на base `0x200001FC`, stride `0x28`, с callback fields +0x14 в `0x20000210/0x20000238`; его registration writers ещё проверяются, поэтому reachability `0x0802C876` не исключена.
+- Эти callsites относятся к callback functions `0x0802C7D4` и `0x0802C876`. Последующая декомпрессия main RAM image подтвердила их Thumb pointers `0x0802C7D5` и `0x0802C877` в task slots 0/6: соответственно +0x10 и +0x18. Следовательно, оба callback зарегистрированы; raw Flash scan пропустил их, поскольку указатели хранятся в сжатом RAM initializer. Отдельный scheduler на base `0x200001FC`, stride `0x28`, остаётся независимой callback family.
 - Task callback `0x0802C8CC` устанавливается в task slots 8/9 при enable-bit 2 в config bytes `0x20014020/21`; это отдельный EFD1 callback, не state-3 helper. Его регистрация сама по себе не доказывает активацию +0x5BA.
 - Отчёт `ndtp-state3-paths.md` и CI run №280 добавляют focused scan state/helper/main-loop/event paths. HEX не менялся.
 
@@ -67,8 +67,8 @@
 - `0x0802D9B0` инициализирует часть record A: вызывает callback at +0, записывает `0x0802D49B` в +0x18; activation path `0x0804A92A` очищает gate +0x20. Ни один из этих статически подтверждённых участков не записывает callback +0x14. Его writer остаётся открытым вопросом.
 - `0x08033866` аналогично dispatches callback `0x20000308+0x1C` при нулевом gate `+0x28`. `0x080337DE` использует соседние callback fields +0/+4/+0x0C и writes data +0x20/+0x24. Эти records добавлены в следующий focused scan.
 - Двухслотовый scheduler `0x200001FC` также вызывается main loop; +0x14 callbacks `0x20000210/0x20000238` читаются из dispatcher/peripheral handlers, но прямые writers пока не найдены.
-- Raw hit `0x0802C877` at `0x08062A7E` alone was ambiguous. Subsequent decompression of the actual startup RAM image confirmed the pointer in task slots 0 and 6 at +0x18; callback registration is proven.
-- `0x0802D5B4` получает persistent input word `0x20003196` и только для диапазона `0x05DC..0x09C3` записывает mode byte B=7, требуемый callback `0x0802C876` для state-3 path. Upstream source of `0x20003196` не установлен.
+- Raw hit `0x0802C877` at `0x08062A7E` alone was ambiguous because it lies inside compressed data. Decompressing the actual startup RAM image confirmed the resulting pointer in task slots 0 and 6 at +0x18; callback registration is proven.
+- `0x0802D5B4` получает input-array element 0 `0x20003196` и только для диапазона `0x05DC..0x09C3` записывает mode byte B=7, требуемый callback `0x0802C876` для state-3 path. Upstream source of `0x20003196` не установлен.
 - No HEX changes. The root-cause path for empty MSG still most directly points to NDTP state remaining 0, which forces reserved selector 7; the exact device-side reason needs runtime values and callback registration trace.
 
 
