@@ -1271,3 +1271,19 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Run №210 / ID `49715664687` добавляет к callee report полные тела `0x0804AFB4`, `0x0804B374`, `0x0804CBA4`, `0x0804B182`, callback `0x0804B1FC` и selector function `0x0802C7D4`; проверить после выполнения.
 - [ ] Run №211/212 добавляют global XREF scan для `0x20017A68`, `0x2001EFD1`, `0x2001E274`, TIME mode `0x2001404E`, SEL mode `0x20013E6E`, config flags `0x20014020/21`, `0x20002C51` и owner pointers. Проверить artifact run212.
 - Исходный HEX не изменялся.
+
+
+## Коррекция GNSS/NMEA owner-table interpretation и полный callback gate (2026-12-16)
+
+- **Поправка к подразделу выше про 0x0805ECC0/0x0805ECD0:** эти адреса — не начала записей. Правильная таблица начинается с `0x0805ECB4`, stride `0x10`, 9 записей. Она регистрируется в parser object `0x2001789C` вызовом `0x0804F90E` из `0x0804A842` (R0=`0x2001789C`, R1=`0x0805ECB4`, R2=9).
+- Точная структура записи: +0 string pointer, +4 context pointer, +8 per-sentence parser handler, +0xC optional common callback.
+- Записи, относящиеся к common event callback:
+  - Entry 0, `G*GGA`: context `0x20014E58`, parser handler `0x0804F610`, common callback `0x0804F493` (Thumb entry `0x0804F492`).
+  - Entry 1, `G*RMC`: context `0x2001DF58`, parser handler `0x0804F7E2`, common callback `0x0804F493`.
+  - Entry 2, `G*GSA`: context `0x20014EA8`, parser handler `0x0804F778`, common callback NULL.
+  - Entries 3–8: GPGSV, GLGSV, GBGSV, GAGSV, G*TXT, PMTK011; common callback NULL.
+- Следовательно, предыдущее утверждение, что common event callback установлен на GSA, неверно. Он установлен только на GGA и RMC; GSA parser обновляет свой context, но этот table path не вызывает `0x0804F492`.
+- Generic parser `0x0804F924` после совпадения sentence prefix вызывает handler из entry+8, получает его return code, затем при ненулевом entry+0xC вызывает common callback с R0=parser object, R1=context pointer, R2=handler return code. GGA handler `0x0804F610` возвращает 1; RMC handler `0x0804F7E2` возвращает 2; GSA handler `0x0804F778` возвращает 3, но common callback у него отсутствует.
+- `0x0804F492` сначала проверяет TIME mode через `0x08039DC4` (разрешены режимы, отличные от 0 и 3), затем проверяет byte `0x2001E273` через `0x08039DE0`. Далее handler выставляет bit0/bit1 в `0x20017920` для кодов 1/2. Только когда оба бита установлены, owner check `[0x20014E98] == [0x2001DF58]` проходит и прочие проверки успешны, он выставляет bit2 и вызывает `0x0803EBF0`.
+- Это уточняет необходимую цепочку: валидный TIME mode + ненулевой `0x2001E273` + успешные GGA и RMC parsing + owner/state match + selector `<=28). Если GGA или RMC не приходит/не парсится, либо любой gate не проходит, этот NMEA path не обновляет NDTP MSG. GSA/GSV сами по себе не запускают common callback.
+- Следующий анализ: добавить GGA parser `0x0804F610` в candidate-callee trace; выяснить writer `0x2001E273`, runtime значения `0x20017920`, `0x20014E98`, `[0x2001DF58]` и происхождение TIME mode. Не делать вывод о фактическом GPS reception без runtime trace/log.
