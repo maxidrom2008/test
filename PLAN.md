@@ -1435,3 +1435,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - Фактический base, материализуемый в event handler: `0x2001DF58`; его store в `0x0803F04C` пишет `0x2001DF58+0x5DE = 0x2001E536`.
 - NDTP builder использует отдельный object `0x20014EB8` и читает `0x20014EB8+0x5DE = 0x20015496`. Это разные объекты; запись event handler не заполняет NDTP MSG.
 - Прямого byte-copy из event MSG `0x2001E536` в NDTP MSG `0x20015496` пока не найдено. Не считать старую NMEA гипотезу подтверждённым writer NDTP MSG.
+
+
+## CFG-corrected modem response handler trace — run №228
+
+- [x] Run №228 / ID `49721613683`, commit `7cf3766b227fd86961e22dc66d329c03a57cc703`, job `153166281462`, artifact `16964725589`, SHA256 `5d640084c2da70b959cb12397a21718be0dba88a4b4bd599e621bbefbd5fdad9`, success.
+- [x] Handler trace covered 46 unique targets from 60 entries, recursive depth5, conditional branches, TBB/TBH and static Flash table loads. No proven store overlaps NDTP MSG +0x5DE.
+- [x] Found NDTP object+0x5C0 callback writes: `0x0804B168` clear, `0x0804B1E6` installs `0x0804B1FC`, `0x08053AA8` installs `0x08053AB0`; descriptor setter `0x0804E7E4` also installs one of four known callbacks. All targets inspected, none writes MSG.
+- [ ] Manual CFG comparison found one remaining branch gap: store `0x0804B1F4` sets object+0x5B8 to `0x0804491D` on the alternate branch from `0x0804B1D2`. The current branch walker missed this unconditional B target. Script updated to follow Thumb B/Bcc/CBZ/CBNZ by mnemonic, not only Capstone group membership. New run №230 pending.
+- Firmware HEX не изменялся.
