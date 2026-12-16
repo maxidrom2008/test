@@ -2,7 +2,7 @@
 """Trace NDTP slot pointer storage, callback loads, and calls receiving slot pointers."""
 from pathlib import Path
 from intelhex import IntelHex
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP
+from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP, CS_GRP_RET
 from capstone.arm import ARM_OP_IMM, ARM_OP_MEM, ARM_OP_REG, ARM_SFT_LSL, ARM_CC_AL, ARM_CC_INVALID
 
 ROOT=Path("firmware-analysis")
@@ -18,6 +18,11 @@ SEEDS={
     0x0804E2C2: {"r4":("const",OBJECT)},
     0x08043710: {"r0":("const",OBJECT)},
     0x0804D190: {"r1":("const",OBJECT)},
+    0x0802DA5E: {"r1":("const",OBJECT)},
+    0x0804CBB0: {"r1":("const",OBJECT)},
+    0x0804E2F0: {"r0":("const",OBJECT)},
+    0x0804E714: {"r1":("const",OBJECT)},
+    0x0804B08C: {"r0":("const",OBJECT)},
 }
 MEMORY_SEEDS={0x08043710:{OBJECT+0x60:("slot",0)}}
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True; md.skipdata=True
@@ -57,8 +62,8 @@ def scan(start,initial,origin,memory_init=None):
     writes=[]; accesses=[]; calls=[]; callback_reads=[]
     start_i=next((i for i,x in enumerate(ins) if x.address==start),None)
     if start_i is None:return writes,accesses,calls,callback_reads
-    for x in ins[start_i:start_i+180]:
-        if not x.id or x.address-start>0x240:break
+    for x in ins[start_i:start_i+360]:
+        if not x.id or x.address-start>0x500:break
         ops=x.operands; m=x.mnemonic.lower()
         # Memory effects first; support local store/load of [object+0x60].
         loaded=None
@@ -126,6 +131,7 @@ def scan(start,initial,origin,memory_init=None):
                 if target_expr and target_expr[0]=="callback":
                     calls.append((x.address,None,tuple(expr_text(v) for v in args),origin))
             for r in ("r0","r1","r2","r3","r12","lr"):regs.pop(r,None)
+        if x.group(CS_GRP_RET):break
         if x.group(CS_GRP_JUMP) and not is_conditional_jump(x):break
     return writes,accesses,calls,callback_reads
 
