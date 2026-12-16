@@ -425,7 +425,7 @@ for target in sorted(state_targets):
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in body[:12]])
 
 lines += ["", "## State-machine helper CFG traces", ""]
-for helper_target in (0x080432E4, 0x0804A7AA, 0x0804ACAE, 0x08042416, 0x08055CD2, 0x08055A5C, 0x08055C0C, 0x08051FB4, 0x08039F84, 0x08039F9E, 0x080368A8, 0x0802DB0A):
+for helper_target in (0x080432E4, 0x0804A7AA, 0x0804ACAE, 0x08042416, 0x08055CD2, 0x08055A5C, 0x08055C0C, 0x08051FB4, 0x08039F84, 0x08039F9E, 0x080368A8, 0x0802DB0A, 0x0804B36C, 0x0804E800, 0x0804B084, 0x08043710):
     helper_body = walk_cfg(helper_target, limit=240)
     stores = []
     calls = []
@@ -450,7 +450,7 @@ for i, x in enumerate(ins):
     if not x.id:  # Capstone SKIPDATA pseudo-instruction has no groups/operands
         continue
     target = next((op.imm & 0xFFFFFFFF for op in x.operands if op.type == ARM_OP_IMM), None) if x.group(CS_GRP_CALL) else None
-    if target in (0x08055CD2, 0x08055A5C, 0x08041FD0, 0x08041F92):
+    if target in (0x08055CD2, 0x08055A5C, 0x08041FD0, 0x08041F92, 0x0804B36C, 0x0804E800):
         lines.append(f"### Caller 0x{x.address:08X} -> 0x{target:08X}")
         for y in ins[max(0,i-24):min(len(ins),i+8)]:
             lines.append(f"- 0x{y.address:08X}: {y.mnemonic} {y.op_str}")
