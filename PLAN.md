@@ -1875,7 +1875,7 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Decoded the actual main RAM initializer referenced by the boot descriptor table at `0x08062760`: source `0x080628C0`, destination `0x20000000`, output length `0x8B8`; compressed stream length `0x2D6`, ending at `0x08062B96`. The adjacent second descriptor invokes zero-fill at `0x08020244` for RAM beginning `0x200008B8`.
 - [x] The decompressed 16-record task table at base `0x20000354`, stride `0x1C`, contains:
   - slot 0: +0x0C `0x08031689`, +0x10 `0x0802C7D5`, +0x18 `0x0802C877`;
-  - slot 6: +0x0C `0x080316A3`, +0x10 `0x0802C7D5`, +0x18 `0x0802C877`.
+  - slot 6: +0x0C `0x08031689`, +0x10 `0x0802C7D5`, +0x18 `0x0802C877`.
   - Thus the actual state-3 callback entry `0x0802C876` (Thumb pointer `0x0802C877`) is statically registered in task slots 0 and 6. The earlier raw Flash scan missed it because the pointer is inside the compressed startup RAM image, not stored as a raw pointer in Flash.
 - [x] Other initial task callbacks: slots 4 and 5 have +0x10 `0x0802C8CD` and +0x18 `0x0802C8FD`; slots 8 and 9 have no initial +0x18 callback and are conditionally populated by the separate +3A8/+3A9 config-bit logic. This reconciles the earlier run276 XREF result with the actual startup image.
 - [x] Scheduler prepass `0x08031830` iterates all 16 records, calls +0x0C callbacks and merges their return into status byte +5. The timed dispatcher `0x0803185C..0x08031920` dispatches +0x10 and +0x18 callbacks according to status bits and counters. For slots 0/6, +0x10 is `0x0802C7D4`; +0x18 is `0x0802C876`. Callback R0 is the task-record context pointer (record+4); `0x0802C876` reads record+8 when checking pending event code.
