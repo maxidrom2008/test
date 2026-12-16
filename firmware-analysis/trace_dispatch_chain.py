@@ -24,7 +24,7 @@ ins.sort(key=lambda x:x.address)
 def read_n(a,n):
     if any((a+i) not in mem for i in range(n)): return None
     return sum(mem[a+i]<<(8*i) for i in range(n))
-targets={0x0802C8CC:"EFD1 event-flag setter wrapper",0x0803BF06:"set EFD1 flag",0x0802C7D4:"selector sentinel-30 producer",0x0803EB4C:"selector-7 producer",0x0803F6D0:"selector-reset path",0x0803F50C:"parser that clears selector",0x0803F4D0:"selector parser caller",0x08034692:"timer-object callback branch",0x08053224:"selector-to-event-state thunk",0x08032FD0:"thunk tail target",0x0803ED00:"large event/state routine window",0x0803EE70:"event routine internal state handler",0x0803F018:"message-code range gate",0x08034004:"NDTP builder",0x08043710:"NDTP task"}
+targets={0x0802C8CC:"EFD1 event-flag setter wrapper",0x0803BF06:"set EFD1 flag",0x0802C7D4:"selector sentinel-30 producer",0x0803EB4C:"selector-7 producer",0x0803F6D0:"selector-reset path",0x0803F50C:"parser that clears selector",0x0803F4D0:"selector parser caller",0x08034692:"timer-object callback branch",0x08053224:"selector-to-event-state thunk",0x08032FD0:"thunk tail target",0x0803ED00:"large event/state routine window",0x0803EE70:"event routine internal state handler",0x0803F018:"message-code range gate",0x08034004:"NDTP builder",0x08043710:"NDTP task",0x0804B1FC:"NDTP object callback",0x0804ACAE:"selector descriptor thunk",0x08032614:"selector descriptor callback"}
 lines=["# Dispatch-chain static trace","",f"Input: {HEX.name}; {len(ins)} decoded instructions; {len(runs)} contiguous Flash ranges.","","## Direct control-flow references to candidate addresses",""]
 refs=[]
 for x in ins:
@@ -38,7 +38,7 @@ for x in ins:
 for a,d,m,o in refs: lines.append(f"- 0x{a:08X} -> 0x{d:08X} ({targets.get(d,'inside event routine')}): {m} {o}")
 if not refs:lines.append("- none")
 lines += ["","## Raw Flash pointer words (aligned and unaligned)",""]
-ptrs={0x0802C8CD,0x0803BF07,0x0802C7D5,0x0803EB4D,0x0803F6D1,0x0803F50D,0x0803F4D1,0x08034693,0x08053225,0x08032FD1,0x0803ED01,0x0803EE71,0x08034005,0x08043711}
+ptrs={0x0802C8CD,0x0803BF07,0x0802C7D5,0x0803EB4D,0x0803F6D1,0x0803F50D,0x0803F4D1,0x08034693,0x08053225,0x08032FD1,0x0803ED01,0x0803EE71,0x08034005,0x08043711,0x0804B1FD,0x0804ACAF,0x08032615}
 for p in sorted(ptrs):
  hits=[]
  for a in addrs:
@@ -48,7 +48,7 @@ for p in sorted(ptrs):
   lines.append(f"  bytes around 0x{a:08X}: "+" ".join(f"{mem.get(z,0):02X}" for z in range(max(a-16,addrs[0]),a+20))
 )
 lines += ["","## Computed callback-address and TBB/TBH references",""]
-watch={0x0802C8CC,0x0803BF06,0x0802C7D4,0x0804B1FC,0x0803EB4C,0x0803F6D0}
+watch={0x0802C8CC,0x0803BF06,0x0802C7D4,0x0804B1FC,0x0804ACAE,0x08032614,0x0803EB4C,0x0803F6D0}
 # Resolve MOVW/MOVT and PC-relative literal constants that materialize watched code addresses.
 low={}
 for x in ins:
@@ -95,7 +95,7 @@ for x,y,disp,base in indirect_sites:
     lines.append(f"- load 0x{x.address:08X}: {x.op_str} (base {base}, displacement 0x{disp:X}) -> {y.mnemonic} at 0x{y.address:08X}")
 if not indirect_sites: lines.append("- none")
 lines += ["","## Disassembly windows",""]
-for lo,hi,label in [(0x0802C7D4,0x0802C870,"selector sentinel-30 producer"),(0x0802C8CC,0x0802C8F4,"EFD1 event-flag setter wrapper"),(0x0803BF00,0x0803BF14,"EFD1 flag setter"),(0x0803EB4C,0x0803EB80,"selector-7 producer"),(0x0803F4D0,0x0803F7A0,"parser and selector-reset path"),(0x08034670,0x080346B0,"timer callback branch (global object 0x200001E0)"),(0x08032F90,0x08033040,"tail target 0x08032FD0"),(0x08053180,0x08053248,"preceding function and selector thunk"),(0x08053224,0x08053244,"selector thunk"),(0x0803EC00,0x0803EE70,"event routine prologue and first half"),(0x0803EE70,0x0803F0D8,"event routine message-code branch"),(0x0803F0D0,0x0803F220,"event routine continuation"),(0x08043780,0x08043810,"NDTP task caller"),(0x0804B182,0x0804B1FC,"NDTP callback installer 0x0804B182"),(0x0804B1FC,0x0804B2E0,"callback 0x0804B1FC out-of-line CFG block")]:
+for lo,hi,label in [(0x0802C7D4,0x0802C870,"selector sentinel-30 producer"),(0x0802C8CC,0x0802C8F4,"EFD1 event-flag setter wrapper"),(0x0803BF00,0x0803BF14,"EFD1 flag setter"),(0x0803EB4C,0x0803EB80,"selector-7 producer"),(0x0803F4D0,0x0803F7A0,"parser and selector-reset path"),(0x08034670,0x080346B0,"timer callback branch (global object 0x200001E0)"),(0x08032F90,0x08033040,"tail target 0x08032FD0"),(0x08053180,0x08053248,"preceding function and selector thunk"),(0x08053224,0x08053244,"selector thunk"),(0x0803EC00,0x0803EE70,"event routine prologue and first half"),(0x0803EE70,0x0803F0D8,"event routine message-code branch"),(0x0803F0D0,0x0803F220,"event routine continuation"),(0x08043780,0x08043810,"NDTP task caller"),(0x0804B182,0x0804B1FC,"NDTP callback installer 0x0804B182"),(0x0804B1FC,0x0804B2E0,"callback 0x0804B1FC first CFG block"),(0x0804B284,0x0804B360,"callback 0x0804B1FC out-of-line block and flag read"),(0x0804ACAE,0x0804ACC0,"selector descriptor thunk"),(0x08032614,0x08032680,"selector descriptor callback")]:
  lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
  for x in ins:
   if lo<=x.address<hi:lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
