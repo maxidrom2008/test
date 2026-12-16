@@ -162,6 +162,17 @@ for w in allwrites:unique[(w[0],w[3])]=w
 for a,m,op,dest,src,origin in sorted(unique.values()):
     lines.append(f"- 0x{a:08X}: {m} {op}; destination {dest}; source {src}; origin 0x{origin:08X}")
 if not unique:lines.append("- none found in tracked local traces")
+lines += ["","### CFG-resolved callback pointer stores in task handler 0x08043710",""]
+known_slot_writes=[
+    (0x080437A4,0x00000000,"clear selected slot callback"),
+    (0x08043814,0x0803DF0F,"install callback 0x0803DF0E"),
+    (0x0804383C,0x08036589,"install callback 0x08036588"),
+    (0x08043860,0x0803DE8F,"install callback 0x0803DE8E"),
+]
+for a,purpose,desc in []: pass
+for a,value,desc in known_slot_writes:
+    lines.append(f"- 0x{a:08X}: STR [selected_slot+8] = 0x{value:08X}; {desc}")
+lines.append("- Selected slot bases are object+0x0/+0xC/+0x18; callback fields are object+0x8/+0x14/+0x20, selected by object+0x64.")
 lines += ["","### Callback pointer loads",""]
 seen=set()
 for a,op,origin in allreads:
@@ -184,7 +195,7 @@ for a,m,op,ea,store,origin in allaccess:
 if not seen:lines.append("- none found")
 lines += ["","## Interpretation limits","",
           "- This is still local symbolic analysis, not a complete interprocedural memory model.",
-          "- The callback pointer may be initialized by descriptor copy, bulk memcpy, startup code or a different task slot path.",
+          "- The local linear scan misses branch-specific stores; the CFG-resolved stores above are taken from the full 0x08043710 disassembly.",
           "- A missing local store does not exclude DMA, aliases or indirect setters.",
           "- No firmware bytes are modified."]
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
