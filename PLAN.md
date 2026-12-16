@@ -1719,3 +1719,15 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Run №266 / ID `49830028731`, head `0480265ea2739f6db2c5135c0bd4707a8842ac4d`: in_progress; selector/global XREF scan includes global callback slots `0x20014668/0x20014670`.
 - [ ] Run №267 / ID `49830720861`, head `5104625c50546c8a97230710fe265016af59f5fe`: in_progress; selector/global XREF scan additionally includes descriptor arrays `0x20002C70..0x20002C8C`.
 - Все четыре runs проверять до artifacts/conclusion; отсутствие artifact пока не считать ошибкой. HEX не изменялся.
+
+
+### Результаты run №264: descriptor callback и scheduler flag
+
+- [x] Run №264 / ID `49829713200`, commit `90c6a95b10ef1ed2ba9c81c0b6abffbdf6e8a2cb`, job success; artifact `17015721986`, SHA256 `498ed21280e2003471eb4d69cb6787e84f321337321a840969c62aacfb49c637`.
+- [x] `0x08032614` — минимальный callback: `MOVW/MOVT 0x20000168; MOVS R1,#1; STRB R1,[R0]; BX LR`. Он только устанавливает descriptor-dispatch pending flag `0x20000168=1`; selector `0x20014960` и NDTP MSG не пишет.
+- [x] `deep-ram-trace.md` обнаружил два чтения этого флага: `0x080318BA` и `0x08031A36`. Есть также family writers `0x0803261E..0x080327C8`, которые устанавливают этот флаг разными callback handlers.
+- [x] Следовательно, реальная цепочка после global callback выглядит так: `0x0804B1FC` выставляет `0x20017A68` -> `0x0804ACAE` -> descriptor dispatcher `0x08032FD0` -> callback `0x08032614` -> pending flag `0x20000168` -> scheduler readers `0x080318BA/0x08031A36`. Следующая точка поиска — scheduler dispatch loop и RAM callback arrays, а не MSG writer.
+- [x] `trace_dispatch_chain.py` расширен windows для scheduler readers `0x08031860..0x08031910` и `0x080319E0..0x08031A70`, commit `b1778e697496eb35be05df2769b44280eaa5f302`.
+- [x] `trace_selector_event_globals.py` расширен XREF-целями для pending flag `0x20000168` и соседних scheduler state bytes/pointers `0x20000160/61/64/69/6D/6F`, commit `19cf6555663c924a86ff4443d96db4fa93eeb7b9`.
+- [ ] Runs №265/266/267/268/269 должны показать полный scheduler windows, global callback slot reads и descriptor array writes/readers; после completion проверить все artifacts.
+- HEX не изменялся.
