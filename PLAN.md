@@ -1221,3 +1221,15 @@ Workflow запускается при изменениях в `firmware-analysi
 - Сами факты о TIME config остаются верными для event-handler path: `time_set` допускает 0..7, mode0/3 блокирует RTC-change event; `0x08039B5C` обновляет event flag при изменении RTC value; scheduler `0x08035A72` запускает `0x0803EBF0`. Но это пока не объясняет байт `0x20015496`.
 - Следующий приоритет возвращён к исходной цели: (1) проследить dataflow от event object `0x2001DF58` к NDTP object `0x20014EB8`, проверить memcpy/descriptor/DMA/copy helpers; (2) отдельно построить исчерпывающий interprocedural write provenance именно для `0x20015496`; (3) сохранить только writers с вычисленным destination range, пересекающим этот адрес. Не патчировать HEX до обнаружения реального writer.
 - Причина коррекции: при просмотре `ndtp-msg-object-trace.md` и повторной проверке object base выяснено, что `0x0803F04C` destination — `0x2001E536`; это согласуется с ранним выводом run194/run195, который ошибочно был переинтерпретирован в более позднем анализе. HEX не изменялся.
+
+
+## Новый поиск writers через входящие modem-command handlers (2026-12-16)
+
+- [x] Выявлен дополнительный путь, ранее не закрытый NDTP MSG scan: `0x0804AFC0` принимает входной поток, собирает строку команды и по parallel tables `0x0805D9EC` (имена) / `0x0805DADC` (handler pointers) вызывает до 60 handler entries через `BLX R1` в `0x0804B12E`, передавая NDTP object в R0.
+- [x] В отчёте run195 подтверждены handler entries для 60 AT/modem response patterns; среди них `0x08053A88` (generic command parser), `0x0804B580` (HTTPACTION), `0x0804B5AA` (HTTPHEAD), `0x08044890` (DOWNLOAD), `0x0804F47C` (NETOPEN) и другие. Эти обработчики получают object pointer и потому требуют отдельного memory-effects scan.
+- [x] Добавлен `firmware-analysis/trace_ndtp_command_handlers.py`: читает обе таблицы, анализирует все уникальные ненулевые handler targets, рекурсивно проходит прямые вызовы до глубины 3, отслеживает константные aliases NDTP object и пишет диапазоны STR/ST* stores, которые перекрывают MSG `0x20015496`.
+- [x] Добавлен workflow step `Trace NDTP modem-command handler writers` и включение `ndtp-command-handler-trace.md` в artifact.
+- [x] Script commit: `d504bf49bcd284ea618c3d9b07dcaf7e1842c9e4`; workflow commit: `fb4daeb2713d8f7e4c6601b79c36e13e29ff68b7`.
+- [ ] Actions run №206 / ID `49714306894` и run №207 / ID `49714322773` созданы на последовательных commits; на момент записи оба queued. Run207 включает обновлённый workflow. Не делать вывод о результатах сканирования до artifact.
+- Следующий шаг: дождаться run207, проверить `ndtp-command-handler-trace.md`; при MSG overlap пройти точную caller/callee chain и вычислить фактический write range. Если direct hits отсутствуют, расширить анализ на indirect callback targets и указатели, загруженные из mutable RAM.
+- HEX не изменялся.
