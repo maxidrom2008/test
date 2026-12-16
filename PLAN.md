@@ -1543,3 +1543,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - State target `0x0804D472` проверяет, что `0x2001F12C != 0`, прежде чем выставить NDTP+0x5BA=4; state target `0x0804D75A` при истёкшем/нулевом timer и NDTP+0x65 != 9 выставляет NDTP+0x178=0xFF, после чего task path `0x0804D000` сбрасывает +0x5BA в 0. Нужно отдельно найти decrement/expiry path timer; до этого называть поле timer/counter, не утверждать точный период.
 - RING handler `0x0804B374` перед установкой +0x5BA=1 проверяет три глобальных status bytes `0x20013F78`, `0x20013F88`, `0x20013F98`; если хотя бы один удовлетворяет `(value & 0xFE)==2`, установка state1 пропускается. Добавлены XREF targets для всех трёх.
 - Добавлены XREF targets для task table `0x20000354` и callback fields `0x20000440/0x2000044C/0x2000045C/0x20000468`, чтобы проверить, читаются ли зарегистрированные callbacks `0x0802C8CC`.
+
+
+## Configuration key `ic` controls RING activation
+
+- Config key table at `0x0805DD68/0x0805DD6C` contains string pointer `0x080606D3` (`"ic"`) and handler pointer `0x08041A95`.
+- Handler body `0x08041A94` calls parser `0x08020B14`; if parsed value is 0..2, stores it to global byte `0x20013C96` at `0x08041AA8`.
+- Startup initializer `0x08058EE0` writes 1 to `0x20013C96`; config parsing can later replace it with 0, 1 or 2.
+- RING handler `0x0804B374` requires `0x20013C96 != 0` before setting NDTP+0x5BA=1. Therefore config `ic=0` is a concrete path that prevents RING from activating the NDTP state; the event routine then sees +0x5BA=0 and exits before MSG store.
+- RING handler also checks global status bytes `0x20013F78/0x20013F88/0x20013F98`; if any has `(value & 0xFE)==2`, it suppresses the state1 transition. Their writers are being traced separately.
