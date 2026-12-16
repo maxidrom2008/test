@@ -213,7 +213,7 @@ seed_functions = {
     0x0804D70A: ({"r4":OBJECT}, "global state target R4=OBJECT"),
     0x0804D730: ({"r4":OBJECT}, "global state target R4=OBJECT"),
     0x0804D75A: ({"r4":OBJECT}, "global state target R4=OBJECT"),
-    0x0804D4A2: ({"r4":OBJECT,"r1":4}, "state 0->4 store"),
+    0x0804D4A2: ({"r4":OBJECT,"r0":4}, "state 0->4 store"),
     0x0804D4EA: ({"r4":OBJECT,"r0":0}, "state reset store"),
     0x0804D2C0: ({"r4":OBJECT,"r0":0}, "state reset store"),
     0x0804D1B0: ({"r1":OBJECT,"r0":2}, "state 1->2 store"),
