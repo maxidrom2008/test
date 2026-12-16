@@ -1414,3 +1414,24 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] При ручной сверке handler index 7 (`0x0804B182`) обнаружено, что run227 trace не дошёл до stores после первого BL: helper `successors()` трактовал BL как безусловный jump и не продолжал caller CFG на return address. Поэтому отсутствие stores +0x5B8/+0x5C0 в run227 нельзя считать доказательством.
 - [x] Исправлено: `successors()` теперь для CS_GRP_CALL возвращает fallthrough PC; callee по-прежнему исследуется отдельным рекурсивным walk. Commit `7cf3766b227fd86961e22dc66d329c03a57cc703`.
 - [ ] Проверить run №228: должны быть найдены branch-specific stores handler `0x0804B182` в object+0x5B8/+0x5C0 и продолжен полный caller CFG после helper calls. Только после этого принимать выводы о 60 handlers.
+
+
+## Global stream-context callback table и дополнительные NDTP callback setters
+
+- [x] В `0x0804AFC0` callback slot читается не из NDTP object+0x5B8, а из отдельного stream-context `R7=0x200140B0`, поле `0x20014668` (R7+0x5B8). Callback вызывается с R0=NDTP object, R1=stream context.
+- [x] Найдены setters глобального stream-context callback:
+  - `0x0804217E` -> `0x08048D09` (target `0x08048D08`);
+  - `0x08049CC4` -> `0x08048D1F` (target `0x08048D1E`);
+  - `0x0804B5E2` -> `0x0802E6E1` (target `0x0802E6E0`);
+  - `0x0804B642` -> `0x0802E6ED` (target `0x0802E6EC`).
+- [x] Все четыре targets проверены: `0x08048D08` работает с global context через `0x0802D160`; `0x08048D1E` обновляет global state `0x20014E4E`; `0x0802E6E0` пишет object+0x6D0; `0x0802E6EC` пишет в stream buffer и object+0x6D0. Ни один не пишет NDTP MSG +0x5DE.
+- [x] Исправление интерпретации: stores `0x0804217E/0x08049CC4/0x0804B5E2/0x0804B642` к +0x5B8 относятся к global stream context `0x200140B0`, а не NDTP object. NDTP object+0x5B8, куда handler `0x0804B182` может записать `0x0804491C`, не имеет найденного reader в проверенных XREFs; не считать этот callback доказанно вызываемым.
+- [x] Другие NDTP object+0x5C0 callback setters: `0x0804B182` -> `0x0804B1FC`; `0x08053A88` -> `0x08053AB0`; `0x0804E714` -> четыре descriptor-table targets. Все проверенные targets не пишут MSG.
+- [ ] Проверить CFG-corrected modem-handler trace run №228 и расширенный callback report run №229.
+
+## Поправка к ранней NMEA/selector гипотезе
+
+- Раннее описание, что `0x0803EBF0` пишет selector непосредственно в NDTP MSG, superseded.
+- Фактический base, материализуемый в event handler: `0x2001DF58`; его store в `0x0803F04C` пишет `0x2001DF58+0x5DE = 0x2001E536`.
+- NDTP builder использует отдельный object `0x20014EB8` и читает `0x20014EB8+0x5DE = 0x20015496`. Это разные объекты; запись event handler не заполняет NDTP MSG.
+- Прямого byte-copy из event MSG `0x2001E536` в NDTP MSG `0x20015496` пока не найдено. Не считать старую NMEA гипотезу подтверждённым writer NDTP MSG.
