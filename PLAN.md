@@ -1393,3 +1393,16 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Run №222 / ID `49719954761`, commit `5a746e5d8279dd8238af85c50b5dda8f2a8e6534`, artifact `16963428577`, success: расширенный candidate report содержит `0x0804E2F0`, `0x08043710`, `0x0804B08C`, `0x0804E714`, `0x08034004`; в видимых телах MSG writer не найден.
 - [ ] Следующий главный приоритет — 60 modem-response handlers, вызываемых parser `0x0804AFC0`. Run №223 расширяет анализ их CFG, TBB/TBH и static Flash table indirect calls до depth5.
 - Firmware HEX не изменялся.
+
+
+## Дополнительные callbacks из modem response handler index 7
+
+- [x] Handler table entry index 7 указывает на `0x0804B182`. Он получает NDTP object в R0, сохраняет его в R4 и при соответствующем config/state устанавливает:
+  - object+0x5C0 = Thumb pointer `0x0804B1FD` -> callback `0x0804B1FC`;
+  - object+0x5B8 = Thumb pointer `0x0804491D` -> callback `0x0804491C`.
+  Эти callbacks не входят в четыре +0x08 descriptor-table targets, поэтому их нужно рассматривать отдельно.
+- [x] `0x0804B1FC` проверен: работает со строковым буфером object+0x66, вызывает `0x0804B400`, bounded formatter `0x08020630` и `0x08053AB0`; direct writes MSG +0x5DE нет. `0x08053AB0` проверен: валидирует checksum/строку object+0x66, обновляет object+0x6E и global state; MSG не пишет.
+- [x] `0x0804491C` проверен как binary-frame callback, вызываемый parser с R0=object, R1=buffer `0x200140B0`, R2=length. Он формирует указатели на per-channel fields object+0x5F0..+0x606 и вызывает CRC/validation/state helpers; прямой диапазон MSG +0x5DE не затрагивает.
+- [x] Вспомогательные функции, проверенные по этому пути: `0x0804BC86` работает с global buffers `0x20000AAC/0x200148C0`; `0x0804A07C` выбирает global descriptor в `0x20002C70`; `0x08053810` пишет object+0x661 и global state. Прямой MSG writer не найден.
+- [ ] Command-handler trace обновлён с полным сохранённым parser context (R4=NDTP object, R5=stream, R7=buffer, R8/R9=Flash tables, R11=handler index) и explicit callbacks `0x0804491C`/`0x0804B1FC`; проверить run №227. Это исправляет прежний анализ, который seed-ил только R0 и мог пропустить interior callback entries.
+- Firmware HEX не изменялся.
