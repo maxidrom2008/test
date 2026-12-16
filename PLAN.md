@@ -1798,7 +1798,7 @@ Workflow запускается при изменениях в `firmware-analysi
 
 - Первоначальная трактовка `0x0802C88C` как самостоятельного thunk/callback была неточной. Полная CFG показывает, что `0x0802C876` — функция pending-state callback, а `0x0802C88C` — её epilogue (`POP.W {R4,LR}; B.W 0x08054236`), не отдельная task entry.
 - `0x08054236` сам формирует глобальный NDTP base `0x20014EB8`, читает +0x5BA и записывает `3` только если поле равно 0. Caller R0 не является обязательным NDTP pointer: helper перезаписывает R0 своим глобальным base.
-- Candidate function `0x0802C876` остаётся недоказанно зарегистрированной: raw Thumb pointer `0x0802C877` найден только в opaque Flash data по `0x08062A7E`, без доказанного consumer. Не считать state=3 штатным runtime-путём.
+- Candidate function `0x0802C876` пока не подтверждена как зарегистрированная: raw Thumb pointer `0x0802C877` найден в pointer-like data region по `0x08062A7E`, но consumer неизвестен. Обнаружен отдельный 2-slot scheduler `0x200001FC` с callback fields +0x14, который ещё проверяется; reachability не исключена.
 
 
 ### Проверка task callback thunk pointer (run №276)
