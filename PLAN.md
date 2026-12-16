@@ -1596,3 +1596,19 @@ Workflow запускается при изменениях в `firmware-analysi
 - STATE handler `0x0804B3D6` обновляет `NDTP+0x5BC`; он не устанавливает `+0x5BA=1`. RING handler устанавливает state1 только при `ic != 0` и при отсутствии активных pst records; при активном whitelist активация выполняется только CLIP handler при совпадении pnum.
 - Следовательно, ранее записанная sentinel chain должна читаться так: RECEIVE callback `0x0804B1FC` может поставить `0x20017A68`; RING handler `0x0804B374` (или CLIP handler `0x08042744`) активирует +0x5BA=1; потенциальный consumer `0x0802C7D4` мог бы выбрать selector30, но его reachability и runtime ordering остаются недоказанными. Не использовать STATE handler как источник +0x5BA.
 - XREF label для `0x20013C96` переименован из «STATE handler activation flag» в точное «ic config enable flag».
+
+
+## State-field store provenance run №253
+
+- Run #253 / ID `49729858555`, commit `4e074e20cdfdb78a3abb8050cc8f9ba978de75d0`, success; artifact ID `16968530655`, SHA256 `683f8cc05fd84dcbd09425b880335d8a6cc6310c8ba48e305018407d531327a8`.
+- Expanded seeded store trace confirms effective NDTP addresses:
+  - `0x080427BC`: CLIP/caller-ID match path writes `+0x5BA=1`.
+  - `0x0804B3CC`: RING path writes `+0x5BA=1`.
+  - `0x0804AFBA`: modem error handler family writes `+0x5BA=0`.
+  - `0x0804CBAA`: MISSED_CALL writes `+0x5BA=0`.
+  - `0x0804D034`: timeout task path writes `+0x5BA=0`.
+  - `0x0804D2C0` and `0x0804D4EA`: state-machine reset paths write `+0x5BA=0`.
+  - `0x0804D4A2`: state-machine path writes `+0x5BA=4` (source immediate confirmed in instruction window; exact-store seed register annotation corrected in following commit).
+  - `0x0804D2DE` and `0x0804D77E`: write `+0x178=0xFF`, forcing the >9 timeout condition.
+- No computed store overlapping actual MSG `0x20015496` was found. Report explicitly retains limitation for generic memcpy/memset, DMA and indirect aliases.
+- Firmware HEX was not modified.
