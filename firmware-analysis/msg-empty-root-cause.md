@@ -40,3 +40,10 @@
 Самый конкретный конфигурационный путь к пустому MSG — активная непустая whitelist запись `pst%d/pnum%d`, которая не совпадает с входящим нормализованным CLIP: CLIP не выставляет +0x5BA, а RING suppresses generic activation. Независимые причины — modem error response, MISSED_CALL или timeout/state cleanup, которые явно сбрасывают +0x5BA в 0. Также selector 30 может блокировать запись, если sentinel consumer reachable.
 
 Статика доказывает writer, guards и возможные причинные цепочки, но не показывает фактические RAM/config значения и последовательность событий на конкретном устройстве. Для установления именно runtime-причины нужны текущие значения `ic`, `pst0..2`, `pnum0..2`, входящий CLIP/modem response и NDTP+0x5BA непосредственно перед event routine. Не патчировать HEX, пока не установлено, какая ветка срабатывает на устройстве.
+
+
+## Дополнительная оценка sentinel-30 consumer
+
+- Функция `0x0802C7D4` действительно содержит ветку, которая при `0x20017A68!=0` и NDTP+0x5BA<=1 записывает selector 30 в `0x20014960`.
+- Однако dispatch-chain scan не нашёл прямого BL/BLX caller и не нашёл ни одного raw Thumb pointer `0x0802C7D5` во Flash. В отчёте `dispatch-chain-trace.md` это явно отмечено как `no raw occurrence`.
+- Поэтому статическая reachability `0x0802C7D4` не подтверждена; считать sentinel30 реальной причиной можно только после обнаружения dynamic RAM callback/descriptor path. Это понижает его приоритет относительно прямо достижимых CLIP/RING, modem-error и timeout state paths.
