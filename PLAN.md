@@ -1677,3 +1677,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `trace_ndtp_candidate_calleys.py` дополнен адресами out-of-line block `0x0804B284/0x0804B2CE`. Commit `ebf3f8a7b2bec94b615c0e99d9f99e5f373c3d97`.
 - [ ] Runs №262 / ID `49828922056` и №263 / ID `49828950918` queued; прочитать artifacts после завершения и определить, есть ли MOVW/MOVT/PC-literal registration для sentinel30 consumer и точные ветви callback `0x0804B1FC`.
 - HEX не изменялся.
+
+
+### Исправление object provenance для callback 0x0804B1FC и новый global-slot trace
+
+- Важная коррекция к предыдущему разбору: хотя `0x0804B182` входит в modem handler table и получает NDTP object в R0, перед store `0x0804B1E6` он перезаписывает R4 константой `0x200140B0` (`MOVW #0x40B0; MOVT #0x2001`). Поэтому store `STR [R4,#0x5C0]` идёт в `0x20014670`, а **не** в NDTP `0x20015478`. Не объединять эти два объекта.
+- Callback `0x0804B1FC` устанавливается в global object slot `0x20014670`; command-handler CFG также показывает out-of-line branch block `0x0804B284...`, store global flag `0x20017A68` в `0x0804B2CE` и read этого флага в `0x0804B334`. Это отдельная global-event цепочка, invocation которой ещё надо доказать.
+- `0x0804AFC0` имеет единственный прямой caller `0x0804CBC4`, где R0=NDTP object. Его load `[R4+0x5C0]` относится к NDTP slot `0x20015478`; он не доказывает вызов global slot `0x20014670`.
+- При nonzero flag в `0x0804B334` выполняется `BL 0x0804ACAE`; это thunk в descriptor dispatcher `0x08032FD0` с descriptor `0x0805C304`, где +0x14=`0x08032615` (Thumb callback `0x08032614`), +0x18=`0x20002C70`. Нужно проверить callback `0x08032614` на selector/state effects.
+- Scripts обновлены: `trace_dispatch_chain.py` включает окна B1FC/B284/B360 и descriptor thunk/callback, commits `d05d0ec995dd1181e8967d13e00fd7de71341697` и `5d4bc1db3b104d6f1ebc67f09f284b4c371a65f2`; `trace_ndtp_candidate_callees.py` добавлен targets B284/B2CE/B334/ACAE/32614, commits `ebf3f8a7b2bec94b615c0e99d9f99e5f373c3d97` и `90c6a95b10ef1ed2ba9c81c0b6abffbdf6e8a2cb`.
+- `trace_selector_event_globals.py` теперь дополнительно сканирует global callback slots `0x20014668` (+0x5B8) и `0x20014670` (+0x5C0), commit `0480265ea2739f6db2c5135c0bd4707a8842ac4d`. Результат покажет все constant-proven reads/writes; затем надо сопоставить read sites с dispatch/call sites.
+- HEX не изменялся.
