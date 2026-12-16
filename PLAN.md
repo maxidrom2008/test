@@ -1915,3 +1915,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Active whitelist predicate is `(pst & 0xFE) == 2` and nonempty pnum. CLIP must match the normalized incoming number against one of these active pnum slots; only then, with `ic != 0`, does CLIP activate NDTP state1.
 - [x] RING with `ic != 0` activates state1 only if there are no active nonempty whitelist records. If at least one active nonempty record exists, generic RING activation is suppressed; the subsequent CLIP must match.
 - [ ] Final device check should capture `ic` at `0x20013C96`, `sel` at `0x20013E6E`, three `pst/pnum` pairs above, NDTP state `0x20015472`, selector `0x20014960`, mode B `0x2001409D`, pending flag `0x20000168`, and MSG field `0x20015496` during an incoming CLIP/RING cycle.
+
+
+### Factory-default config values and strongest whitelist diagnosis (2026-12-16)
+
+- [x] Defaults routine `0x08058E98` explicitly writes halfword `1` at config offset `+0x1E`; therefore `ic=1) by factory defaults (address `0x20013C96`). It does **not** write `+0x1F6`, so `sel=0) by factory defaults.
+- [x] The three `pst/pnum` slots remain zero/empty in the BSS-backed default config because the defaults routine does not populate offsets `+0x300..+0x32F). Thus a factory-default device has `ic=1`, `sel=0), and no active nonempty whitelist records.
+- [x] Consequence: with factory defaults, a RING event should activate NDTP state1 through the generic RING path (because `ic != 0` and there are no active nonempty whitelist records). If the device receives RING but state remains 0, the strongest configuration suspect is a valid persisted config containing at least one active nonempty `pst/pnum` slot that does not match the incoming CLIP; this suppresses generic RING activation and the CLIP match path then fails. Alternative suspects are `ic=0), RING handler not reached, or a later reset.
+- [ ] Verify on device: read `ic`, `sel`, all three `pst/pnum` slots, and compare the normalized incoming caller number with each active pnum. Do not clear or rewrite persistent config until its current contents are captured.
