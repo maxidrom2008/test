@@ -1652,3 +1652,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Run №259 всё ещё queued на момент обновления: `49827019093`, commit `d9593a70b5c8674abe805b8baed09a61e1350910`. Новые callee windows нужны для ручной проверки CLIP, STATE, config handlers, event routine и selector31 helper. Не считать run завершённым.
 - [ ] Следующий содержательный шаг после run259: разобрать полные CLIP CFG branches (включая отсутствие match), проследить вызовы `0x0802C7D4` (sentinel30 consumer) и установить, есть ли статический путь его invocation; затем проверить, какой persistent config defaults/restore path формирует `ic/pst/pnum`. Runtime-сценарий без RAM/logs не выбирать как факт.
 - HEX не изменялся.
+
+
+### Reachability caveat for sentinel-30 consumer
+
+- Run258 `dispatch-chain-trace.md` показывает, что у `0x0802C7D4` нет найденного прямого BL/BLX caller и нет raw Thumb pointer `0x0802C7D5` во Flash (`no raw occurrence`). Тело функции действительно содержит запись selector=30, но invocation/reachability не установлены.
+- Sentinel30 понизить до низкоприоритетной гипотезы; не считать фактической причиной, пока не найден dynamic RAM callback/descriptor path. Это отличается от доказанных CLIP/RING activation gates и прямых modem-error/timeout reset stores.
+- Уточнение добавлено в `firmware-analysis/msg-empty-root-cause.md`, commit `bd07526b99cc5106e4f063f0a4f7b1fdcdecb05b`.
