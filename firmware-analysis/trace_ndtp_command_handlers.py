@@ -167,17 +167,15 @@ def walk(entry,initial,depth=0,chain=()):
                     val=(a+b if m.startswith("add") else a-b)&0xFFFFFFFF
             elif m.startswith("ldr") and len(ops)>1 and ops[1].type==ARM_OP_MEM:
                 mo=ops[1].mem;base_name=reg(mo.base);base=regs.get(base_name)
+                ea=None
                 if base_name in ("sp","r13") and mo.index is None:
                     val=regs.get(f"$stack_{mo.disp}")
-                    if isinstance(val,int):regs[d]=val
-                    continue
-                if base_name in ("pc","r15"):
+                elif base_name in ("pc","r15"):
                     ea=((x.address+4)&~3)+mo.disp
                 elif isinstance(base,int):
                     idx=regs.get(reg(mo.index)) if mo.index else 0
                     if mo.index and not isinstance(idx,int):idx=None
                     ea=(base+mo.disp+(idx*(mo.scale if mo.scale else 1) if isinstance(idx,int) else 0))&0xFFFFFFFF if idx is not None else None
-                else:ea=None
                 if ea is not None and 0x08000000<=ea<0x09000000:
                     size=1 if m.startswith("ldrb") else (2 if m.startswith("ldrh") else 4)
                     val=read_n(ea,size)
