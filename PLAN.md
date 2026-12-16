@@ -1840,3 +1840,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Focused scan `trace_ndtp_state3_paths.py` добавлен и прошёл CI run №279 / ID `49861379170` (success), artifact `17029053120`; direct state-3 helper tails найдены в `0x0802C84E`, `0x0802C890`, `0x08053672`. Raw `0x0802C877` найден только внутри opaque Flash data `0x08062A7E`; consumer не установлен. `0x0802C8CD` формируется в task init и регистрируется в slots 8/9; это другой callback.
 - [ ] Run №280 / ID `49862935057` (добавлены main-loop/MSG event windows и globals) — дождаться завершения и проверить artifact. Run №281 после документационного update также проверить.
 - [x] HEX не менялся; это статическая трассировка. Для доказательства конкретного device runtime branch нужны значения NDTP+0x5BA, selector `0x20014960`, selector source `0x20002C51`, `ic/pst/pnum`, TIME mode и event flags непосредственно во время входящего события.
+
+### Второй scheduler: task records по 0x200001FC (2026-12-16)
+
+- [x] Обнаружен отдельный двухслотовый scheduler, не совпадающий с 16-slot table по base `0x20000354`. Main loop helper `0x0805424E` вызывает `0x08037AB4` с index 0 и 1.
+- [x] `0x08037AB4` вычисляет record base `0x200001FC + index*0x28`, проверяет byte `record+0x24`, а при нуле tail-calls callback pointer из `record+0x14` (`BX R1`). Для slot0 это `0x20000210`, для slot1 — `0x20000238`.
+- [x] Другие callsites `0x0804004E` и `0x08040190` также читают и вызывают callback fields `0x20000210` и `0x20000238` через `BLX R1` при выполнении peripheral status gates.
+- [x] `0x08037940` — initializer, который читает config `0x2001404F` (base `0x20013C78+0x3D7`), выбирает callback/data pointers из локальных tables и записывает их в record fields +0x18/+0x1C через `0x08037A8C/0x08037AA0`. Он вызывает `0x08037A10`, который dispatches callbacks из record+0/+4. Это не доказывает writer для +0x14.
+- [x] Startup data image показывает нули в области `0x200001FC..`; значит, callback fields +0x14 не получаются из исходного `.data` initializer. В constant-proven XREF report видны reads/calls, но не найдено прямого store в `0x20000210/0x20000238`.
+- [x] Raw Thumb pointer `0x0802C877` находится по `0x08062A7E`. В соседнем диапазоне `0x08062800..0x08062B00` есть и другие pointer-like words на Flash code entries, поэтому это может быть структурированная dispatch data, а не случайный одиночный hit. Но consumer/base/record layout пока не восстановлены.
+- [ ] Следующий шаг: проследить generic writers/copy paths для `0x200001FC` records +0/+4/+0x14/+0x24; установить, может ли pointer `0x0802C877` поступать в slot0/slot1 callback field; найти consumer таблицы `0x08062800..0x08062B00` и восстановить event-class provenance к `0x0803EBF0`.
+- [x] Это открывает новый возможный registration path для `0x0802C876`; поэтому прежнее «callback registration не найдено» ограничено 16-slot scheduler и не является доказательством глобальной недостижимости. HEX не менялся.
