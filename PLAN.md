@@ -1364,3 +1364,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Ограничение первого report: линейный register propagation переносил значения через CFG branches/между функциями и выдавал ложные аргументы для части вызовов. Не использовать его таблицу аргументов как доказательство. Скрипт исправлен: reset на branch/return, явные ABI для memset, seeded proven function arguments. Проверить новый run №220.
 - [ ] После проверки run220 проследить callback pointer в slot+8, который вызывается из `0x0804373A`; local slot scan не нашёл его stores. Затем расширить проверку dynamic memcpy/DMA/descriptor aliases, которые не материализуют абсолютные адреса в коде.
 - Firmware HEX не изменялся.
+
+
+## Исправленный bulk-copy trace — run №220 (2026-12-16)
+
+- [x] Run №220 / ID `49719340340`, commit `4db804a703825116314069a32654e05dd5022a34`, job `153158801567`, artifact `16962568512`, SHA256 `c25ffb42391ac4e5a30c05dbbf9faf250bdc288b3348e1a30331a79b07f19fd2`, success.
+- [x] Исправленный scan с reset register facts на branch/return и seeded function arguments подтвердил один важный NDTP bulk operation: `0x0804AF98` вызывает zero-fill `0x08020F0A` с R0=`0x20014EB8`, R1=`0x679`, fill=0. Диапазон `[0x20014EB8,0x20015591)` включает MSG `0x20015496`; это очистка объекта, не запись ненулевого кода.
+- [x] Ни один memcpy/memmove call в run220 не имеет статически доказанного destination overlap с NDTP MSG или source overlap с event-object MSG. Результат ограничен constant-proven pointers и известными seeds; dynamic RAM pointers, DMA descriptors и callback aliases не исключены.
+- [x] Run219 preliminary false-positive copy `0x08032876` не воспроизводится в CFG-conservative run220; считать прежнюю запись о copy внутри event object неподтверждённой.
+- [ ] Следующий фокус: indirect callback в `0x0804373A`, который загружает function pointer из selected slot+8 (slot bases object+0/+0xC/+0x18; pointer fields object+8/+0x14/+0x20). Установить все writers/initializers этих callback pointer fields и возможные targets. Существующий local slot scan не нашёл stores; подтвердить, остаются ли они нулевыми после `0x0804AF98` и init path.
+- [ ] Затем проследить возможные dynamic pointer/DMA/descriptor writes к NDTP+0x5DE. NMEA event path пишет в другой object `0x2001DF58+0x5DE`; прямого copy этого байта в NDTP MSG пока не найдено.
+- Firmware HEX не изменялся.
