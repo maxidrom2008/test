@@ -180,9 +180,17 @@ for i in range(COUNT):
     name=raw.decode("ascii",errors="replace")
     entries.setdefault(target,[]).append((i,name,hp))
 for target,labels in sorted(entries.items()):
-    walk(target,{"r0":OBJECT},0,(target,))
-# Include parser itself with its proven stream argument to inspect dispatch/setup.
-walk(0x0804AFC0,{"r0":OBJECT,"r1":0x20000078},0,(0x0804AFC0,))
+    for index,name,hp in labels:
+        # The parser preserves R4/R5/R7-R11 across BLX and calls handlers with R0=R4=NDTP object.
+        seed={"r0":OBJECT,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0,
+              "r8":NAMES,"r9":HANDLERS,"r11":index}
+        walk(target,seed,0,(target,))
+# Callback pointers installed by handler 0x0804B182 and invoked through object+0x5B8/+0x5C0.
+walk(0x0804491C,{"r0":OBJECT,"r1":0x200140B0,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804491C,))
+walk(0x0804B1FC,{"r0":OBJECT,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804B1FC,))
+# Include parser itself with its proven object, stream and context registers.
+walk(0x0804AFC0,{"r0":OBJECT,"r1":0x20000078,"r4":OBJECT,"r5":0x20000078,
+                 "r7":0x200140B0,"r8":NAMES,"r9":HANDLERS},0,(0x0804AFC0,))
 
 lines=["# NDTP modem-command handler object-write trace","",
        f"- Firmware: {HEX.name}",
