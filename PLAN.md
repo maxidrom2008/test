@@ -1517,3 +1517,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - The sentinel-30 path is a separate suppressor when +0x5BA<=1 and RECEIVE callback has set `0x20017A68`; it can suppress MSG when state is 1. The sentinel-31 path remains possible through EFD1 callback task registration.
 - Run #243 failed only in the analysis script's new indirect-call report (missing local register-name helper); fixed in commit `1d4da924e1961840ef28d9c83cce05d5d78168c7`. Run #244 tests expanded XREFs for state gates `0x20017A53`, `0x2002614D`, `0x2001F12C`, `0x20013C96`, `0x20013C8D`, `0x20013F20/21/25`.
 - **HEX не изменялся.** Следующий шаг: read run #244 XREFs to find writers of state readiness gates and task callback invocation sites; then trace whether state pointer enters D472/D190 paths and which branch leaves +0x5BA at 0/1.
+
+
+## Error-response handlers that force NDTP state back to zero
+
+- В command dispatch table `NAMES=0x0805D9EC`, `HANDLERS=0x0805DADC` source HEX maps four responses to handler `0x0804AFB4` (Thumb pointer `0x0804AFB5`): indices 19 `NO DIALTONE`, 20 `NO ANSWER`, 21 `BUSY`, 22 `NO CARRIER`.
+- Handler body at `0x0804AFB4`: `mov r1,r0; movs r2,#0; movs r0,#1; strb r2,[r1,#0x5BA]; bx lr`. It unconditionally clears NDTP+0x5BA to 0 and returns success.
+- Event routine `0x0803EAFE` branches to `0x0803EB4C` when NDTP+0x5BA==0, sets selector 7 and returns before MSG store `0x0803F04C`. Therefore any of these four modem error responses is a concrete path that forces MSG writer to be bypassed.
+- This is not yet asserted as the user's actual runtime cause; need correlate the modem response observed on the device. It is, however, a fully resolved static causal path from a named response handler to the empty MSG field.
