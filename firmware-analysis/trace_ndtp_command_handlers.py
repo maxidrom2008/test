@@ -96,6 +96,8 @@ def successors(x,regs,entry):
 seen_calls=set(); stores=set(); calls=set(); table_calls=set()
 def walk(entry,initial,depth=0,chain=()):
     if depth>MAX_DEPTH or entry not in by:return
+    # Stack locals are function-frame scoped; do not leak a caller's SP-relative aliases into a callee.
+    initial={k:v for k,v in initial.items() if not (isinstance(k,str) and k.startswith("$stack_"))}
     q=deque([(entry,dict(initial),0)])
     seen=set()
     while q and len(seen)<12000:
@@ -109,7 +111,12 @@ def walk(entry,initial,depth=0,chain=()):
         if m.startswith(("str","stm")):
             for o in ops:
                 if o.type!=ARM_OP_MEM:continue
-                base=regs.get(reg(o.mem.base))
+                base_name=reg(o.mem.base)
+                if base_name in ("sp","r13") and m.startswith("str") and len(ops)>1 and ops[0].type==ARM_OP_REG and o.mem.index is None:
+                    sv=regs.get(reg(ops[0].reg))
+                    if isinstance(sv,int):regs[f"$stack_{o.mem.disp}"]=sv
+                    continue
+                base=regs.get(base_name)
                 idx=regs.get(reg(o.mem.index)) if o.mem.index else 0
                 if base is None or (o.mem.index and idx is None):continue
                 scale=o.mem.scale if o.mem.scale else 1
@@ -160,6 +167,10 @@ def walk(entry,initial,depth=0,chain=()):
                     val=(a+b if m.startswith("add") else a-b)&0xFFFFFFFF
             elif m.startswith("ldr") and len(ops)>1 and ops[1].type==ARM_OP_MEM:
                 mo=ops[1].mem;base_name=reg(mo.base);base=regs.get(base_name)
+                if base_name in ("sp","r13") and mo.index is None:
+                    val=regs.get(f"$stack_{mo.disp}")
+                    if isinstance(val,int):regs[d]=val
+                    continue
                 if base_name in ("pc","r15"):
                     ea=((x.address+4)&~3)+mo.disp
                 elif isinstance(base,int):
@@ -198,7 +209,11 @@ for target,labels in sorted(entries.items()):
 # Callback pointers installed by handler 0x0804B182 and invoked through object+0x5B8/+0x5C0.
 walk(0x0804491C,{"r0":OBJECT,"r1":0x200140B0,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804491C,))
 walk(0x0804B1FC,{"r0":OBJECT,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804B1FC,))
-walk(0x0804EC40,{"r0":OBJECT,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804EC40,))
+walk(0x0804EC40,{"r0":OBJECT,"r1":0x0804EC41,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804EC40,))
+walk(0x08053AB0,{"r0":OBJECT,"r1":0x08053AB1,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x08053AB0,))
+walk(0x0803DF0E,{"r0":OBJECT,"r1":0x0803DF0F,"r4":OBJECT},0,(0x0803DF0E,))
+walk(0x08036588,{"r0":OBJECT,"r1":0x08036589,"r4":OBJECT},0,(0x08036588,))
+walk(0x0803DE8E,{"r0":OBJECT,"r1":0x0803DE8F,"r4":OBJECT},0,(0x0803DE8E,))
 # Include parser itself with its proven object, stream and context registers.
 walk(0x0804AFC0,{"r0":OBJECT,"r1":0x20000078,"r4":OBJECT,"r5":0x20000078,
                  "r7":0x200140B0,"r8":NAMES,"r9":HANDLERS},0,(0x0804AFC0,))
