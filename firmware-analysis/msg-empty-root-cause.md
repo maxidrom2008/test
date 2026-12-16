@@ -10,10 +10,13 @@
 
 ## Условия, при которых writer выполняется
 
-1. Event routine `0x0803EBF0` проверяет NDTP state `+0x5BA` в `0x0803EAFE`. При нуле уходит на раннюю ветку `0x0803EB4C`, задаёт selector 7 и возвращается до MSG store.
-2. Если state ненулевой, routine читает selector `0x20014960` в `0x0803F018`. Проверка `CMP R0,#28` / `BHI 0x0803F0D0` в `0x0803F01A/0x0803F01C` пропускает store при selector 29..255. Допустимая ветка записывает selector в NDTP+0x5DE в `0x0803F04C` и увеличивает счётчик object+0x658.
-3. Sentinel 30 может быть установлен consumer `0x0802C7D4` при global flag `0x20017A68` и state `+0x5BA<=1`; статический caller/reachability этого consumer пока не доказаны.
-4. Sentinel 31 устанавливается в event routine при `0x2001EFD1==1`. Но прежняя гипотеза о штатном trigger была ошибочной: `0x0802C8CC` вызывает setter EFD1 только при bit7 byte `0x20013C8D`, тогда как startup `0x08058EBC` записывает туда `1` (bit0, bit7=0). Другой прямой byte writer этого trigger flag не найден. Не считать sentinel-31 причиной без доказательства изменения bit7 через alias/config.
+1. Главный цикл `0x08058700` повторяется через ветку `B.W 0x08058700` и в каждом проходе вызывает `0x0803EA34` (`BL 0x0803EA34` в `0x08058742`). Это отдельный state-gate/selector-producer, а не часть MSG writer.
+2. `0x0803EA34` читает NDTP+0x5BA в `0x0803EAFE`. Если state равен 0, проходит через `0x0803EB4C`: вызывает `0x0804A14C`, затем записывает selector 7 в `0x20014960` (`STRB` в `0x0803EB5A`). Если state ненулевой, эта ветка не выставляет selector 7; вместо этого устанавливает NDTP+0x664 и обновляет continuation callback.
+3. В том же main loop после state-gate вызывается `0x08035A72` (`BL` в `0x08058750`). RTC path вызывает `0x0803EBF0` только если `0x08039DC4` подтверждает TIME mode 0 или 3 и pending flag `0x2001E274` установлен. Отдельный NMEA path из `0x0804F4FC` также tail-branches в `0x0803EBF0` при совпадении event source и подходящей маске NMEA.
+4. `0x0803EBF0` — отдельная MSG event routine. Она не читает NDTP+0x5BA непосредственно в своей CFG. Она проверяет event class и selector. При event class 2/3 selector 7 уходит в специальную ветку `0x0803F072`, selector 31 — в отдельную sentinel-ветку. Только selector 1..6 и 8..28 достигают `0x0803F04C`. Проверка `CMP #28` в `0x0803F01A` сама по себе недостаточна: selector 7 исключается раньше.
+5. Реальный store `0x0803F04C` пишет значение selector в `NDTP+0x5DE = 0x20015496` и увеличивает object+0x658. Внутри самой функции writer нет прямой проверки +0x5BA; состояние влияет на него через предшествующий main-loop state gate, который при state=0 принудительно выставляет служебный selector 7.
+
+**Следствие:** если NDTP+0x5BA остаётся 0, main loop постоянно выбирает selector 7, а последующий MSG event handler направляет selector 7 в специальную ветку, не записывающую MSG. Поэтому для записи нужны одновременно: ненулевое NDTP state, selector из диапазона 1..6 или 8..28 и подходящий RTC/NMEA event. Статический анализ подтверждает эту цепочку; конкретная runtime-последовательность на устройстве требует RAM trace.
 
 ## Подтверждённые пути, оставляющие NDTP state нулевым
 
@@ -37,7 +40,7 @@
 
 ## Текущий вывод и границы доказательства
 
-Самый конкретный конфигурационный путь к пустому MSG — активная непустая whitelist запись `pst%d/pnum%d`, которая не совпадает с входящим нормализованным CLIP: CLIP не выставляет +0x5BA, а RING suppresses generic activation. Независимые причины — modem error response, MISSED_CALL или timeout/state cleanup, которые явно сбрасывают +0x5BA в 0. Также selector 30 может блокировать запись, если sentinel consumer reachable.
+Наиболее конкретная конфигурационная причина — активная непустая whitelist запись `pst%d/pnum%d`, которая не совпадает с входящим нормализованным CLIP: CLIP не выставляет +0x5BA, а RING подавляет generic activation. Тогда +0x5BA остаётся 0, main loop выставляет служебный selector 7, и MSG event handler не выполняет store. Другие подтверждённые способы оставить state нулевым — `ic=0`, modem error response, MISSED_CALL или timeout/state cleanup. Selector 30 остаётся отдельной недоказанной гипотезой, поскольку reachability consumer не установлена.
 
 Статика доказывает writer, guards и возможные причинные цепочки, но не показывает фактические RAM/config значения и последовательность событий на конкретном устройстве. Для установления именно runtime-причины нужны текущие значения `ic`, `pst0..2`, `pnum0..2`, входящий CLIP/modem response и NDTP+0x5BA непосредственно перед event routine. Не патчировать HEX, пока не установлено, какая ветка срабатывает на устройстве.
 
@@ -47,3 +50,11 @@
 - Функция `0x0802C7D4` действительно содержит ветку, которая при `0x20017A68!=0` и NDTP+0x5BA<=1 записывает selector 30 в `0x20014960`.
 - Однако dispatch-chain scan не нашёл прямого BL/BLX caller и не нашёл ни одного raw Thumb pointer `0x0802C7D5` во Flash. В отчёте `dispatch-chain-trace.md` это явно отмечено как `no raw occurrence`.
 - Поэтому статическая reachability `0x0802C7D4` не подтверждена; считать sentinel30 реальной причиной можно только после обнаружения dynamic RAM callback/descriptor path. Это понижает его приоритет относительно прямо достижимых CLIP/RING, modem-error и timeout state paths.
+
+## Уточнение state-3 helper и callback reachability (2026-12-16)
+
+- Helper `0x08054236` действительно использует глобальный NDTP base `0x20014EB8` (он сам формирует base в R0), читает +0x5BA и записывает 3 только при нулевом state. Значение R0, переданное его caller, не является NDTP pointer и helper его перезаписывает.
+- Найденные direct tails в helper: `0x0802C84E`, `0x0802C890`, `0x08053672`. Последний находится в pending-zero handler `0x08053654`, который вызывается из `0x0802C8B8`.
+- Эти callsites принадлежат candidate functions `0x0802C7D4` и `0x0802C876`; статическая регистрация/вызов этих candidate functions не доказаны. Raw Thumb pointer `0x0802C877` найден только по адресу `0x08062A7E` внутри opaque Flash data blob, без доказанного consumer. Pointer `0x0802C7D5` не найден. Не считать state=3 подтверждённым штатным runtime-путём.
+- Task callback `0x0802C8CC` устанавливается в task slots 8/9 при enable-bit 2 в config bytes `0x20014020/21`; это отдельный EFD1 callback, не state-3 helper. Его регистрация сама по себе не доказывает активацию +0x5BA.
+- Отчёт `ndtp-state3-paths.md` и CI run №280 добавляют focused scan state/helper/main-loop/event paths. HEX не менялся.
