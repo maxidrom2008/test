@@ -1535,3 +1535,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - Indirect-call pattern `0x08034696` оказался частью timer/global-object handler с R4=`0x200001E0`, а не task table `0x20000354`; прежняя метка «task-table event callback dispatcher» была неверной и исправлена в script.
 - Sentinel-30 consumer `0x0802C7D4` пока не имеет доказанного статического caller, TBB/TBH target, raw pointer или MOVW/MOVT materialization. Его тело и флаг setter известны, но reachability remains unproven.
 - Основная подтверждённая причина пустого MSG на текущем этапе — NDTP+0x5BA=0: это обнуляется named modem error handlers и timeout/state-machine cleanup; event routine затем возвращается до MSG store. Следующий анализ — все записи NDTP+0x178/+0x5BA/+0x668/+0x65 и значения global gates, чтобы определить, какой reset path срабатывает.
+
+
+## Уточнение семантики global halfword 0x2001F12C
+
+- Ранее поле `0x2001F12C` называлось «global state gate». Это слишком упрощённо: по store sites `0x0804CC0C/CC42/CC6A` и другим state paths в него записываются значения 50, 100, 10, 1 и значения из регистров. Корректнее считать его global state timer/counter, а не boolean.
+- State target `0x0804D472` проверяет, что `0x2001F12C != 0`, прежде чем выставить NDTP+0x5BA=4; state target `0x0804D75A` при истёкшем/нулевом timer и NDTP+0x65 != 9 выставляет NDTP+0x178=0xFF, после чего task path `0x0804D000` сбрасывает +0x5BA в 0. Нужно отдельно найти decrement/expiry path timer; до этого называть поле timer/counter, не утверждать точный период.
+- RING handler `0x0804B374` перед установкой +0x5BA=1 проверяет три глобальных status bytes `0x20013F78`, `0x20013F88`, `0x20013F98`; если хотя бы один удовлетворяет `(value & 0xFE)==2`, установка state1 пропускается. Добавлены XREF targets для всех трёх.
+- Добавлены XREF targets для task table `0x20000354` и callback fields `0x20000440/0x2000044C/0x2000045C/0x20000468`, чтобы проверить, читаются ли зарегистрированные callbacks `0x0802C8CC`.
