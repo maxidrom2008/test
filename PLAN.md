@@ -1742,3 +1742,13 @@ Workflow запускается при изменениях в `firmware-analysi
   - `0x0805F47C` + `0x0805F134`: «04-Вызов ГИБДД».
 - Значит, callback `0x08043970` выбирает/обновляет строки emergency-services menu в `0x20002C88/0x20002C8C`, а не function pointers. Не трактовать этот table как массив callback code addresses.
 - Descriptor callback `0x08032614` устанавливает pending UI/dispatch byte `0x20000168`; связь с NDTP MSG пока не доказана. Глобальная callback/descriptor цепочка, вероятнее всего, относится к UI/emergency-service menu, и должна оставаться отдельной от NDTP object/MSG writer до доказательства обратного.
+
+
+### Результаты run №265/266 — callback callsites и global object slots
+
+- [x] Run №265 / ID `49829746183`, commit `5d4bc1db3b104d6f1ebc67f09f284b4c371a65f2`, job success; artifact `17016240883`, SHA256 `7e50e2b042a894de34327f94860dd9af1ff410a276db4655ef5dc6bb2a1099cc`.
+- [x] Run №266 / ID `49830028731`, commit `0480265ea2739f6db2c5135c0bd4707a8842ac4d`, job success; artifact `17017030027`, SHA256 `bea987e923d177435c57532d8995e821c4a7cdfe24a147c313d5c238a19842bd`.
+- [x] Полный список indirect callsites после load callback fields содержит только один call через displacement +0x5C0: `LDR [R4,#0x5C0]` в `0x0804B084` -> `BLX` в `0x0804B08C`. Его единственный прямой caller `0x0804CBC4` передаёт R0=NDTP object `0x20014EB8`; это вызов NDTP slot `0x20015478`, не global object slot.
+- [x] XREF для global address `0x20014670` (base `0x200140B0`+0x5C0) нашёл writes `STRH` в `0x08049232/0x08049328` и callback-pointer store `STR.W` в `0x0804B1E6`; reads только `LDRH` в `0x08049280/0x080492E0`. Ни одного constant-proven word read или BLX через global slot не найдено. Поэтому invocation callback `0x0804B1FC` через этот slot **не доказан**; его flag store `0x20017A68` пока не считать активным runtime path.
+- [x] Global slot `0x20014668` (+0x5B8) отличается: есть word reads `0x0804AFFC/0x0804B026`, а `0x0804B026` загружает callback для BLX `0x0804B02E`; writers `0x0804217E/0x08049CC4/0x0804B036/0x0804B1F4/0x0804B5E2/0x0804B642`. Это реальный global callback field, его targets ещё нужно восстановить.
+- [ ] Вывод: global callback `0x0804B1FC` — пока потенциально мёртвая/неиспользуемая ветка (store найден, вызов не найден); продолжить по реальному slot +0x5B8 и по scheduler/event flag `0x20000168`. Не смешивать с NDTP callback +0x5C0.
