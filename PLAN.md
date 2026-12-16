@@ -1453,3 +1453,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `0x0804A7AA` читает object+0x6B4, ограничивает индекс и возвращает function pointer из Flash table `0x0805BAD4`; stores отсутствуют.
 - [x] `0x08055CD2` (caller `0x08055E44`) вычисляет per-index record `base + ((index&0x7F)*0x1C)` и пишет только offsets +0xD8/+0xDC/+0xE0/+0xE8; MSG +0x5DE не затрагивает.
 - [x] В `0x0804D190` owner state machine прослежены TBH state paths; они меняют +0x5BA/+0x5BC, counters и global continuation pointer, не MSG. Callback index dispatch через `0x0804A7AA` также не writer.
+
+
+## NDTP modem-command handler recursive object-write trace — run №228 (2026-12-16)
+
+- Actions run #228 / ID `49721613683`, commit `7cf3766b227fd86961e22dc66d329c03a57cc703`, completed `success`; artifact ID `16964725589`, SHA256 `5d640084c2da70b959cb12397a21718be0dba88a4b4bd599e621bbefbd5fdad9`.
+- Новый отчёт `ndtp-command-handler-trace.md` проследил 60 записей dispatch table (46 уникальных handler targets), CFG ветвления/TBB/TBH и direct/static-table callees до глубины 5, с seed R0=R4=NDTP object `0x20014EB8`.
+- В результатах есть object/interior-pointer writes, но ни одна из них не пересекает MSG byte `0x20015496` (+0x5DE). Явный раздел отчёта: `No proven object-alias store overlaps MSG in this scan.`
+- Проверенные handler paths обновляют другие поля: COPS handler `0x08043348` — +0x188/+0x18C; CFTPS/IP handlers — +0x5BA/+0x5BC/+0x5C9/+0x6BE/+0x6BF/+0x6C0/+0x6C5 и другие; callback registration handlers `0x0804AFC0`/`0x0804B182` — +0x5C0/+0x5C4/+0x5C6 и связанные owner/context поля. MSG не затронут в доказанных путях.
+- Отчёт выявляет calls в generic helper `0x08020FEA` с destination object+0x18C (COPS path), что подтверждает способность анализа вычислять фактический destination для bounded copy/set helper.
+- Ограничения: глубина вызовов 5, step/window bounds; mutable-RAM callback pointers, DMA descriptors и произвольные indirect aliases не разрешены. Это не исчерпывающий анализ всех firmware paths и не runtime evidence.
+- Firmware HEX не изменялся. Следующий шаг — дождаться run №229 (расширенный список candidate callees) и №230 (helper CFG для state machine, включая `0x0804E800`, `0x0804B36C`, `0x08043710`), затем расширить поиск на transport/descriptor data path и оставшиеся indirect callbacks.
