@@ -1762,3 +1762,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Active descriptor pointer `0x20002C0C` не имеет constant-proven access в этом scan; dispatcher store/load идёт через R0/descriptor alias.
 - [ ] Следующий шаг: disassemble consumers `0x08031BFC/0x08031DC0`, indexed writer `0x08033010`, source writers `0x08033044/0x08042738/0x0805371E/0x080537E6`; проверить, могут ли они вызывать `0x0802C7D4` или лишь обновляют UI data.
 - [ ] Runs №268/269/270/271 продолжаются; их artifacts должны включить scheduler windows и новые candidate targets. HEX не изменялся.
+
+
+### Результаты run №269 — scheduler flag и descriptor arrays
+
+- [x] Run №269 / ID `49831403832`, commit `19cf6555663c924a86ff4443d96db4fa93eeb7b9`, conclusion success; artifact `17015178375`, SHA256 `6d38c7550c432a5a9db62fc524cdd5f4926852761d5c6138b004ad33c552990a`.
+- [x] Pending flag `0x20000168` имеет readers `0x0802C89E`, `0x080318BA`, `0x08031A36`; writers `0x0803261E..0x080327D4`, `0x0804A146`, `0x08053660/0x08053688/0x080536A0`. Новая точка чтения `0x0802C89E` требует отдельного CFG trace.
+- [x] Descriptor source array `0x20002C70..0x20002C7C` имеет writers `0x08033044/48/4A`, `0x08042738/3C`, `0x0805371E/30/32/40/E6/F2/F6/FA`; direct reads не видны из-за base pointer, загружаемого через descriptor +0x18.
+- [x] Copy array `0x20002C80` читается в `0x08031BFC/0x08031DC0`, пишется в `0x08033010`; `0x20002C88/8C` преимущественно заполняются data pointers для selector/UI descriptor entries. Slot1 `0x20002C84` не имеет constant-proven accesses.
+- [ ] Добавить CFG windows для `0x0802C88C..0x0802C8CC`, `0x08031B80..0x08031C50`, `0x08031D80..0x08031E30`, `0x08033010..0x08033070`; установить, кто читает pending flag и вызывает ли code pointer из copy slot0.
