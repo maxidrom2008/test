@@ -118,3 +118,10 @@ The three whitelist slots are stored in the config block as 16-byte records:
 A slot is active when `(pst & 0xFE) == 2` and its pnum string is nonempty. CLIP activates state1 only when the normalized caller number matches one of these active slots and `ic != 0`. RING activates state1 generically only when `ic != 0` and there are no active nonempty whitelist slots; any active nonempty slot suppresses generic RING activation, even if the incoming caller does not match it.
 
 For a device-side proof, the minimal snapshot is: `ic` (`0x20013C96`), `sel` (`0x20013E6E`), the six whitelist fields above, NDTP state (`0x20015472`), selector (`0x20014960`), mode B (`0x2001409D`), pending flag (`0x20000168`), and MSG (`0x20015496`).
+
+
+## Factory defaults and strongest likely root cause
+
+The defaults routine `0x08058E98` writes halfword `1` at config offset `+0x1E`, so factory-default `ic=1` at `0x20013C96`. It does not write `+0x1F6`, so factory-default `sel=0`. The `pst/pnum` slots at offsets `+0x300..+0x32F` remain zero/empty in the BSS-backed default configuration.
+
+Therefore, with a genuinely factory-default configuration, a RING event should activate NDTP state1: `ic` is enabled and there are no active nonempty whitelist records to suppress generic RING activation. If the device receives RING but remains at state0, the strongest configuration explanation is a valid persisted configuration containing an active nonempty `pst/pnum` slot whose number does not match the incoming normalized CLIP. That suppresses generic RING activation; the subsequent CLIP match check also fails, leaving state0 and the reserved selector-7 path. Other possibilities are an explicitly disabled `ic=0`, a RING path that is not reached, or a later reset.
