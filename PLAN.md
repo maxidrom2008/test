@@ -1256,3 +1256,18 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Run №207 / ID `49714322773` (commit `fb4daeb2713d8f7e4c6601b79c36e13e29ff68b7`) выполняется; job `153142240823`, 20 шагов завершено, активен `Inspect NDTP candidate callees`. Он включает отдельный trace 60 modem-command handlers; проверить artifact после завершения.
 - Следующий приоритет: определить, какое значение реально попадает в `0x20014960` перед `0x0803F018`, и какой из gates активен: TIME mode/RTC event, owner-state callback, sentinel31 scheduler flag, sentinel30 RECEIVE flag, либо selector 0. Для этого разобрать `0x0804F778/0x0804F7E2`, owner table `0x0805ECC0`, и установить source/runtime value для `0x2001EFD1`, `0x20017A68`, `0x20002C51`, `TIME` mode. Не патчировать HEX без целевого runtime selector.
 - Исходный HEX не изменялся.
+
+
+## Результаты сканирования 60 modem-command handlers — run №207 (2026-12-16)
+
+- [x] Run №207 / ID `49714322773`, commit `fb4daeb2713d8f7e4c6601b79c36e13e29ff68b7`, job `153142240823` завершился `success`; artifact ID `16960974906`, SHA256 `f7e3b457daa5d925fe6ca00a7fd06ff3f4727444547ca88223da297e0b4cc498`, скачан в `/mnt/data/gd32f450-analysis-run207.zip`, распакован в `/tmp/fw207`.
+- [x] `ndtp-command-handler-trace.md`: разобраны 60 table entries, 46 уникальных handler targets, прямые вызовы до глубины 3. Ни один доказанный store через NDTP object/interior alias не перекрывает MSG `+0x5DE`; прямых object-alias MSG writers среди этих modem-command handlers нет.
+- [x] Обнаружены важные stores в NDTP `+0x5BA`, напрямую связанные с условием sentinel30 в `0x0802C7D4`:
+  - `0x0804AFB4` (BUSY/NO CARRIER, table indices 19–22) безусловно пишет 0 в object+0x5BA.
+  - `0x0804CBA4` (MISSED_CALL, index 51) безусловно пишет 0 в object+0x5BA.
+  - `0x0804B374` (RING, index 18) вычисляет значение и пишет его в object+0x5BA; точное вычисленное значение зависит от трёх глобальных SIM/status checks и требует полного body trace.
+- [x] Handler index 7 (`0x0804B182`, имя в таблице не распознано) обновляет object+0x5C4/+0x5C6/+0x5B4/+0x5B6/+0x5B8 и object callback +0x5C0; вероятно связан с receive/data path, но назначение и runtime callback target ещё не подтверждены.
+- [x] Следствие: modem-command handlers не являются прямым MSG writer, однако BUSY/NO CARRIER/MISSED_CALL/RING меняют поле +0x5BA, которое участвует в gate `0x0802C7D4`: при `0x20017A68!=0` и `+0x5BA<=1` selector становится sentinel 30 и writer `0x0803F04C` пропускается.
+- [ ] Run №210 / ID `49715664687` добавляет к callee report полные тела `0x0804AFB4`, `0x0804B374`, `0x0804CBA4`, `0x0804B182`, callback `0x0804B1FC` и selector function `0x0802C7D4`; проверить после выполнения.
+- [ ] Run №211/212 добавляют global XREF scan для `0x20017A68`, `0x2001EFD1`, `0x2001E274`, TIME mode `0x2001404E`, SEL mode `0x20013E6E`, config flags `0x20014020/21`, `0x20002C51` и owner pointers. Проверить artifact run212.
+- Исходный HEX не изменялся.
