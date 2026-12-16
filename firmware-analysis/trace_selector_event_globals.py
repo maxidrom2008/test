@@ -32,7 +32,7 @@ TARGETS={
  "NDTP state 0->4 readiness gate":0x2002614D,
  "NDTP global timer field +4":0x2001F12C,
  "NDTP global state counter +2":0x2001F12A,
- "STATE handler activation flag":0x20013C96,
+ "ic config enable flag":0x20013C96,
  "EFD1 callback trigger bit":0x20013C8D,
  "task callback enable slot 8":0x20014020,
  "task callback enable slot 9":0x20014021,
