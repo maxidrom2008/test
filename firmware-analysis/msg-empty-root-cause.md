@@ -70,3 +70,17 @@
 - Raw hit `0x0802C877` at `0x08062A7E` находится в неоднозначной Flash data/code area; без consumer это не подтверждает регистрацию. Candidate remains unproven.
 - `0x0802D5B4` получает persistent input word `0x20003196` и только для диапазона `0x05DC..0x09C3` записывает mode byte B=7, требуемый callback `0x0802C876` для state-3 path. Upstream source of `0x20003196` не установлен.
 - No HEX changes. The root-cause path for empty MSG still most directly points to NDTP state remaining 0, which forces reserved selector 7; the exact device-side reason needs runtime values and callback registration trace.
+
+
+## Confirmed task-table state-3 callback and `sel` configuration
+
+The main RAM image must be decoded from the boot descriptor at `0x08062760`, not from the separate `0x0800EED4` image. The actual compressed block `0x080628C0 -> 0x20000000` expands to `0x8B8` bytes. Its task table at `0x20000354` contains the state-3 callback Thumb pointer `0x0802C877` in slots 0 and 6, field +0x18. Those records also use `0x0802C7D5` at +0x10. The scheduler prepass `0x08031830` and timed dispatcher `0x0803185C..0x08031920` call these fields according to status bits and counters. Therefore `0x0802C876` is registered and can be invoked; `0x0802C88C` is only its internal epilogue branch to the state-3 helper `0x08054236`.
+
+There are two confirmed state-3 activation conditions in the registered slot callbacks:
+
+1. `0x0802C876` checks mode byte B `0x2001409D == 7`; if true, it branches to `0x08054236`, which sets NDTP `+0x5BA=3` when zero.
+2. `0x0802C7D4` calls predicate `0x0804230E`. If that predicate is false, it reads config byte `0x20013E6E` (= config base `0x20013C78 + 0x1F6`): value 2 activates state 3 through `0x08054236`; value 1 writes selector 7 to `0x20014960`, a reserved path that leaves MSG unpopulated.
+
+The command table identifies the setter as `sel`: handler pointer `0x08053155` (code `0x08053154`), with implementation `0x08053124`. It accepts numeric values 0..3, stores the value at `0x20013E6E`, and persists it. Thus the `sel` setting is a concrete configuration variable to inspect: `sel=1` forces the reserved selector-7 branch under the predicate-false path; `sel=2` activates state 3 under that same path. The other route is mode byte B=7, produced by `0x0802D5B4` for persistent input `0x20003196` in `0x05DC..0x09C3`.
+
+This substantially narrows the diagnosis, but does not yet prove the device's current setting. The next required evidence is the persisted/restored `sel` value, `0x2001409D`, pending flag `0x20000168`, NDTP state `0x20015472`, and selector `0x20014960` during the scheduler callback cycle.
