@@ -1642,3 +1642,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Следствие для whitelist: активные непустые pst/pnum с несовпадающим входящим CLIP — конкретная статическая причина оставить +0x5BA=0 и пропустить MSG writer. Пустой pnum при активном pst не считается RING handler-ом как активная непустая запись; прежнюю формулировку «пустой pnum блокирует все номера» ограничить только CLIP matching для этого слота, не распространять на generic RING.
 - [x] HEX не изменялся.
 - [ ] Run №259 / ID `49827019093`, commit `d9593a70b5c8674abe805b8baed09a61e1350910`, queued: в `trace_ndtp_candidate_callees.py` добавлены точные targets `0x08042744` (CLIP), `0x0804B3D6` (STATE), `0x0805020E/0x0805028A` (pnum/pst config handlers), `0x0803EBF0` (event/MSG gate) и `0x08054236` (selector31 state helper). После run проверить CFG/body windows, затем продолжить поиск caller/reachability для `0x0802C7D4` (sentinel30 consumer) и условий записи/сброса +0x5BA.
+
+
+## Актуализация root-cause отчёта и trace activation handlers (2026-12-16)
+
+- [x] Устаревший `firmware-analysis/msg-empty-root-cause.md` заменён актуальным consolidated report: подтверждённый NDTP writer `0x0803F04C`, правильная provenance R8=NDTP base, условия `+0x5BA` и selector <=28, реальные причины reset, CLIP/RING whitelist chain, нормализация Caller ID и ограничения runtime proof.
+- [x] Отчёт отдельно исправляет прежнюю ошибочную sentinel-31 chain: `0x0802C8CC` проверяет bit7 `0x20013C8D`, а startup ставит только bit0; без дополнительного writer/alias считать sentinel31 path активным нельзя.
+- [x] Commit отчёта: `887572d75f241bac04e19437d2069664f538cb01`; blob `f9335405cc295a642cdbf42523650393a04ad0a9`; файл перечитан через GitHub и проверен.
+- [ ] Run №259 всё ещё queued на момент обновления: `49827019093`, commit `d9593a70b5c8674abe805b8baed09a61e1350910`. Новые callee windows нужны для ручной проверки CLIP, STATE, config handlers, event routine и selector31 helper. Не считать run завершённым.
+- [ ] Следующий содержательный шаг после run259: разобрать полные CLIP CFG branches (включая отсутствие match), проследить вызовы `0x0802C7D4` (sentinel30 consumer) и установить, есть ли статический путь его invocation; затем проверить, какой persistent config defaults/restore path формирует `ic/pst/pnum`. Runtime-сценарий без RAM/logs не выбирать как факт.
+- HEX не изменялся.
