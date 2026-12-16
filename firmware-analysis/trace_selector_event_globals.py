@@ -36,9 +36,9 @@ TARGETS={
  "NDTP global state counter +2":0x2001F12A,
  "STATE handler activation flag":0x20013C96,
  "EFD1 callback trigger bit":0x20013C8D,
- "task callback enable slot 8":0x20013F20,
- "task callback enable slot 9":0x20013F21,
- "task callback period/config":0x20013F25,
+ "task callback enable slot 8":0x20014020,
+ "task callback enable slot 9":0x20014021,
+ "task callback period/config":0x20014025,
  "NDTP callback install mode companion":0x20013E6F,
 }
 ih=IntelHex(str(HEX)); mem={a:ih[a] for a in ih.addresses()}
