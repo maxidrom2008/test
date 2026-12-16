@@ -1794,7 +1794,7 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Runs №272 / ID `49832890974` (candidate targets), №273 / ID `49832917202` (pending-reader window), №274 / ID `49833164166` (all task-slot XREFs), №275 / ID `49833187835` (scheduler tail) — проверить завершение и artifacts. После этого восстановить все task callback pointers и найти/исключить вызов `0x0802C7D4`.
 
 
-### Новый task callback candidate 0x0802C88C → 0x08054236
+### Candidate pending-state callback 0x0802C876 → 0x08054236
 
 - Первоначальная трактовка `0x0802C88C` как самостоятельного thunk/callback была неточной. Полная CFG показывает, что `0x0802C876` — функция pending-state callback, а `0x0802C88C` — её epilogue (`POP.W {R4,LR}; B.W 0x08054236`), не отдельная task entry.
 - `0x08054236` сам формирует глобальный NDTP base `0x20014EB8`, читает +0x5BA и записывает `3` только если поле равно 0. Caller R0 не является обязательным NDTP pointer: helper перезаписывает R0 своим глобальным base.
@@ -1823,7 +1823,7 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Scheduler tail подтверждает, что при соответствующей ветке он читает record+0x18 в `0x08031916`, затем проходит через `0x080318DE..0x080318E2` и вызывает этот callback через `BLX R3`. Таким образом, доказан task callback `0x0802C8CC` (Thumb pointer `0x0802C8CD`) для slots 8 и 9, но это **не** thunk `0x0802C88C`.
 - [x] Функция `0x0802C8CC` проверяет bit7 в `0x20013C8D` (через `0x20013C78+0x15`), затем вызывает `0x0803BF06`, `0x080324C6`, `0x080536A8` и tail-branches к `0x08023BD0`. В ней нет прямой записи NDTP `+0x5BA`; входной R0 перезаписывается адресом глобальной структуры до проверки.
 - [x] Scheduler передаёт callback через регистр R0, указывающий на task-record counter/context (в ветке loop он формируется как record+4), а не доказанный NDTP base `0x20014EB8`. Поэтому даже совпадение callback не доказывает NDTP argument.
-- [x] Кандидат `0x0802C88C → 0x08054236` остаётся отдельной недоказанной гипотезой: thunk не найден в исследованных task callback pointer materializations/raw words. Helper `0x08054236` действительно может записать 3 в NDTP `+0x5BA`, если R0 указывает на NDTP и поле равно 0, но task-table registration и корректный аргумент не подтверждены.
+- [x] Candidate `0x0802C876 → 0x08054236` остаётся недоказанно зарегистрированным: raw pointer `0x0802C877` встречается только в opaque data по `0x08062A7E`, без установленного consumer. Helper сам формирует NDTP base, поэтому аргумент caller не требуется; неизвестна runtime reachability candidate function.
 - [x] Уточнение по охвату: task-table scan охватывает найденный scheduler loop (16 records, stride `0x1C`) и поля +0x0C/+0x10/+0x14/+0x18. Отсутствие pointer в исследованных raw/MOVW/MOVT references не исключает произвольные runtime stores, aliasing или другой dispatcher; не объявлять thunk глобально unreachable.
 - [x] Writers/gates task slots 8/9 проверены: config bytes `0x20014020/21` включают запись callback `0x0802C8CD` при bit 2; это EFD1 callback, не state-3 helper. Startup clear и range validation также найдены.
 - [ ] Следующий шаг: проследить source `0x20002C51` и event-class values, которые попадают в MSG event routine; отдельно продолжить доказательство dynamic registration/reachability `0x0802C876` и sentinel consumer `0x0802C7D4`.
