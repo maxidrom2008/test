@@ -84,3 +84,20 @@ There are two confirmed state-3 activation conditions in the registered slot cal
 The command table identifies the setter as `sel`: handler pointer `0x08053155` (code `0x08053154`), with implementation `0x08053124`. It accepts numeric values 0..3, stores the value at `0x20013E6E`, and persists it. Thus the `sel` setting is a concrete configuration variable to inspect: `sel=1` forces the reserved selector-7 branch under the predicate-false path; `sel=2` activates state 3 under that same path. The other route is mode byte B=7, produced by `0x0802D5B4` for persistent input `0x20003196` in `0x05DC..0x09C3`.
 
 This substantially narrows the diagnosis, but does not yet prove the device's current setting. The next required evidence is the persisted/restored `sel` value, `0x2001409D`, pending flag `0x20000168`, NDTP state `0x20015472`, and selector `0x20014960` during the scheduler callback cycle.
+
+
+## Boot order and the most likely MSG-empty configuration path
+
+The reset loader zero-fills BSS before application initialization. In `0x0804C2E4`, the mode classifier `0x0802F3DA -> 0x0802D5B4` runs **before** persistent config restore `0x08042C94`. Its input is halfword element 0 at `0x20003196`; that address is in the zero-filled BSS range, and no earlier writer has been found. The classifier therefore sees 0 during normal startup and leaves mode byte B `0x2001409D` at its default 0. No second direct caller of the classifier or direct writer to the input element was found.
+
+The persistent config restore copies `0x410` bytes from buffer `0x200031A8` into config base `0x20013C78`. The `sel` byte at offset `+0x1F6` (`0x20013E6E`) is part of this block. If persistent data is invalid, defaults routine `0x08058E98` runs; it does not write `+0x1F6`, so default `sel=0`. The `sel` handler `0x08053124` stores a new value and persists it through `0x0802BDA4`.
+
+The main loop calls the 16-slot scheduler `0x0803185C` before the state/selector gate `0x0803EA34`. Slots 0 and 6 are initialized with `0x08031689` (status bit0 callback), `0x0802C7D4` (+0x10), and `0x0802C876` (+0x18). The scheduler reaches `0x0802C7D4` early; when mode-B predicate is false (the startup/default mode-B=0 case), this callback consults `sel`:
+
+- `sel=0` or `sel=3`: no state3 activation here. If CLIP/RING whitelist logic also does not activate state1, the following state gate sees state0 and selects reserved selector7.
+- `sel=1`: callback writes selector7 directly.
+- `sel=2`: callback calls `0x08054236`, which sets NDTP state3 if it was zero.
+
+This is the strongest static explanation for an empty MSG: a default or persisted `sel` value of 0/3 leaves activation to CLIP/RING; a stale active whitelist entry that does not match the incoming CLIP suppresses generic RING activation; and `sel=1` explicitly selects the reserved selector-7 path. If the device is intended to operate in the state-3 mode, `sel=2` is the code path that enables it, but do not change persistent configuration until the current value and intended operating mode are confirmed.
+
+The mode-B=7 callback path at `0x0802C876` is registered, but its classifier runs before config restore and sees the zeroed input element at boot; it is not the normal default activation route unless that input is later written and the classifier is called again.
