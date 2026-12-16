@@ -78,7 +78,7 @@ if not direct: lines.append("- none")
 lines += ["","## Computed effective-address candidates from OBJECT/FIELD materializations",""]
 candidates=set()
 slot_candidates=set()
-TRACKED_OFFSETS=(0x8,0x10,0x14,0x1C,0x20,0x28,0x60,0x64,0x5C0,0x5DE,0x5E0,0x5E4,0x5E8,0x5EC,0x5F6,0x5F8)
+TRACKED_OFFSETS=(0x8,0x10,0x14,0x1C,0x20,0x28,0x60,0x64,0x65,0x178,0x1A0,0x5BA,0x5BC,0x5C0,0x5DE,0x5E0,0x5E4,0x5E8,0x5EC,0x5F6,0x5F8,0x668,0x6AC)
 call_candidates=set()
 mat_count=0
 for i,x in enumerate(ins):
@@ -112,13 +112,18 @@ for i,x in enumerate(ins):
                 if ea<=FIELD<ea+4:
                     candidates.add((y.address,ea,y.mnemonic,y.op_str,x.address))
                 if ea in tuple(OBJECT+off for off in TRACKED_OFFSETS):
-                    slot_candidates.add((y.address,ea,y.mnemonic,y.op_str,x.address))
+                    src=rn(y.operands[0].reg) if y.operands and y.operands[0].type==ARM_OP_REG else "?"
+                    slot_candidates.add((y.address,ea,y.mnemonic,f"{y.op_str}; src={src} value={regs.get(src)}",x.address))
         ops=y.operands
         if ops and ops[0].type==ARM_OP_REG:
             d=rn(ops[0].reg)
             val=None
             if m.startswith("mov") and len(ops)>1 and ops[1].type==ARM_OP_REG:
                 val=regs.get(rn(ops[1].reg))
+            elif m in ("mov","movs") and len(ops)>1 and ops[1].type==ARM_OP_IMM:
+                val=ops[1].imm&0xFFFFFFFF
+            elif m in ("mov","movs") and len(ops)>1 and ops[1].type==ARM_OP_IMM:
+                val=ops[1].imm&0xFFFFFFFF
             elif m.startswith(("add","sub")) and len(ops)>=3 and ops[1].type==ARM_OP_REG:
                 base=regs.get(rn(ops[1].reg))
                 amount=next((o.imm for o in ops[2:] if o.type==ARM_OP_IMM),None)
@@ -158,7 +163,8 @@ def scan_seed(start, initial, label, max_count=240):
                 if ea <= FIELD < ea+4:
                     seed_stores.add((y.address,ea,y.mnemonic,y.op_str,label))
                 if ea in tuple(OBJECT+off for off in TRACKED_OFFSETS):
-                    seed_slot_stores.add((y.address,ea,y.mnemonic,y.op_str,label))
+                    src=rn(y.operands[0].reg) if y.operands and y.operands[0].type==ARM_OP_REG else "?"
+                    seed_slot_stores.add((y.address,ea,y.mnemonic,f"{y.op_str}; src={src} value={regs.get(src)}",label))
         ops=y.operands
         if ops and ops[0].type==ARM_OP_REG:
             d=rn(ops[0].reg)
