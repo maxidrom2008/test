@@ -1525,3 +1525,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - Handler body at `0x0804AFB4`: `mov r1,r0; movs r2,#0; movs r0,#1; strb r2,[r1,#0x5BA]; bx lr`. It unconditionally clears NDTP+0x5BA to 0 and returns success.
 - Event routine `0x0803EAFE` branches to `0x0803EB4C` when NDTP+0x5BA==0, sets selector 7 and returns before MSG store `0x0803F04C`. Therefore any of these four modem error responses is a concrete path that forces MSG writer to be bypassed.
 - This is not yet asserted as the user's actual runtime cause; need correlate the modem response observed on the device. It is, however, a fully resolved static causal path from a named response handler to the empty MSG field.
+
+
+## Коррекция адресов task callback config и оценка sentinel-31 пути
+
+- Исправление адресов: task callback enable bytes — `0x20014020` и `0x20014021` (base `0x20013C78` + `0x3A8/+0x3A9`), а period/config — `0x20014025` (+0x3AD). Прежние упоминания `0x20013F20/21/25` были ошибочны; не использовать их.
+- Инициализатор `0x08058E98` устанавливает R5=0 и затем пишет halfword R5 в `0x20014020` и `0x20014021` на `0x08058F26`; значит, оба enable bytes инициализируются нулём. Нормализатор `0x08042F00` дополнительно сбрасывает значения >=4 в ноль на `0x08042F32/0x08042F40`. Task callback `0x0802C8CC` регистрируется только если bit2 одного из этих байтов установлен; обычная регистрация при начальной конфигурации не подтверждена.
+- Trigger byte `0x20013C8D` инициализируется значением 1 в `0x08058EBC`; callback `0x0802C8CC` проверяет именно bit7. По текущему прямому XREF найден только init-store со значением 1, поэтому sentinel-31 path не считать активным без дополнительного runtime/alias evidence.
+- Indirect-call pattern `0x08034696` оказался частью timer/global-object handler с R4=`0x200001E0`, а не task table `0x20000354`; прежняя метка «task-table event callback dispatcher» была неверной и исправлена в script.
+- Sentinel-30 consumer `0x0802C7D4` пока не имеет доказанного статического caller, TBB/TBH target, raw pointer или MOVW/MOVT materialization. Его тело и флаг setter известны, но reachability remains unproven.
+- Основная подтверждённая причина пустого MSG на текущем этапе — NDTP+0x5BA=0: это обнуляется named modem error handlers и timeout/state-machine cleanup; event routine затем возвращается до MSG store. Следующий анализ — все записи NDTP+0x178/+0x5BA/+0x668/+0x65 и значения global gates, чтобы определить, какой reset path срабатывает.
