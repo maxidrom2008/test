@@ -1708,3 +1708,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - Это потенциальный динамический путь, который объясняет отсутствие raw Thumb pointer `0x0802C7D5` во Flash: если функция или промежуточный dispatcher лежит в RAM array, raw Flash pointer scan не обнаружит связь.
 - `trace_selector_event_globals.py` расширен XREF-целями для active descriptor pointer `0x20002C0C`, source callback array `0x20002C70..0x20002C7C` и copied callback array `0x20002C80..0x20002C8C`. Commit `5104625c50546c8a97230710fe265016af59f5fe`.
 - После Actions run проверить все writers/readers этих восьми pointer slots; отдельно disassemble `0x08032614` и определить, вызывает ли он эти callbacks, меняет ли selector `0x20014960` или запускает `0x0803EBF0`.
+
+
+### Статусы Actions после global callback/descriptor trace commits (2026-12-16)
+
+- [x] Run №262 / ID `49828922056`, commit `d05d0ec995dd1181e8967d13e00fd7de71341697`, job `153531331214` success; artifact `17013663791`, SHA256 `22c841311be70dbd7371956a32d96b06a8ae7efcfe330bb316e4c99498b2db30`.
+- [x] Run №263 / ID `49828950918`, commit `ebf3f8a7b2bec94b615c0e99d9f99e5f373c3d97`, job `153531431047` success; artifact `17016080909`, SHA256 `b523ea923713161e0bbec0aeb932cb7962b75ba73837afcca439d0a4a72341ad`.
+- [ ] Run №264 / ID `49829713200`, head `90c6a95b10ef1ed2ba9c81c0b6abffbdf6e8a2cb`: in_progress; expanded candidate trace includes `0x0804B334`, `0x0804ACAE`, `0x08032614`.
+- [ ] Run №265 / ID `49829746183`, head `5d4bc1db3b104d6f1ebc67f09f284b4c371a65f2`: in_progress; expanded dispatch windows include `0x0804B284..0x0804B360`, descriptor thunk/callback.
+- [ ] Run №266 / ID `49830028731`, head `0480265ea2739f6db2c5135c0bd4707a8842ac4d`: in_progress; selector/global XREF scan includes global callback slots `0x20014668/0x20014670`.
+- [ ] Run №267 / ID `49830720861`, head `5104625c50546c8a97230710fe265016af59f5fe`: in_progress; selector/global XREF scan additionally includes descriptor arrays `0x20002C70..0x20002C8C`.
+- Все четыре runs проверять до artifacts/conclusion; отсутствие artifact пока не считать ошибкой. HEX не изменялся.
