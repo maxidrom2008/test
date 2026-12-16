@@ -21,7 +21,7 @@ if addrs:
 ins=[]
 for s,e in runs: ins.extend(md.disasm(bytes(mem[a] for a in range(s,e)),s))
 ins.sort(key=lambda x:x.address)
-targets={0x08053224:"selector-to-event-state thunk",0x08032FD0:"thunk tail target",0x0803ED00:"large event/state routine window",0x0803EE70:"event routine internal state handler",0x0803F018:"message-code range gate",0x08034004:"NDTP builder",0x08043710:"NDTP task"}
+targets={0x0802C8CC:"EFD1 event-flag setter wrapper",0x0803BF06:"set EFD1 flag",0x0802C7D4:"selector sentinel-30 producer",0x0803EB4C:"selector-7 producer",0x0803F6D0:"selector-reset path",0x08053224:"selector-to-event-state thunk",0x08032FD0:"thunk tail target",0x0803ED00:"large event/state routine window",0x0803EE70:"event routine internal state handler",0x0803F018:"message-code range gate",0x08034004:"NDTP builder",0x08043710:"NDTP task"}
 lines=["# Dispatch-chain static trace","",f"Input: {HEX.name}; {len(ins)} decoded instructions; {len(runs)} contiguous Flash ranges.","","## Direct control-flow references to candidate addresses",""]
 refs=[]
 for x in ins:
@@ -35,7 +35,7 @@ for x in ins:
 for a,d,m,o in refs: lines.append(f"- 0x{a:08X} -> 0x{d:08X} ({targets.get(d,'inside event routine')}): {m} {o}")
 if not refs:lines.append("- none")
 lines += ["","## Raw Flash pointer words (aligned and unaligned)",""]
-ptrs={0x08053225,0x08032FD1,0x0803ED01,0x0803EE71,0x08034005,0x08043711}
+ptrs={0x0802C8CD,0x0803BF07,0x0802C7D5,0x0803EB4D,0x0803F6D1,0x08053225,0x08032FD1,0x0803ED01,0x0803EE71,0x08034005,0x08043711}
 for p in sorted(ptrs):
  hits=[]
  for a in addrs:
@@ -44,8 +44,36 @@ for p in sorted(ptrs):
  for a in hits:
   lines.append(f"  bytes around 0x{a:08X}: "+" ".join(f"{mem.get(z,0):02X}" for z in range(max(a-16,addrs[0]),a+20))
 )
+lines += ["","## Computed callback-address and TBB/TBH references",""]
+watch={0x0802C8CC,0x0803BF06,0x0802C7D4,0x0803EB4C,0x0803F6D0}
+# Resolve MOVW/MOVT and PC-relative literal constants that materialize watched code addresses.
+low={}
+for x in ins:
+    ops=x.operands
+    m=x.mnemonic.lower()
+    if m.startswith("movw") and len(ops)>=2 and ops[0].type==ARM_OP_REG and ops[1].type==ARM_OP_IMM:
+        low[ops[0].reg]=ops[1].imm & 0xFFFF
+    elif m.startswith("movt") and len(ops)>=2 and ops[0].type==ARM_OP_REG and ops[1].type==ARM_OP_IMM:
+        v=(low.get(ops[0].reg,0)|((ops[1].imm&0xFFFF)<<16))&0xFFFFFFFF
+        if v&~1 in watch: lines.append(f"- MOVW/MOVT target 0x{v:08X} at 0x{x.address:08X}")
+        low.pop(ops[0].reg,None)
+    elif m.startswith("ldr") and len(ops)>=2 and ops[0].type==ARM_OP_REG and ops[1].type==ARM_OP_MEM and ops[1].mem.base in (ARM_REG_PC,):
+        a=((x.address+4)&~3)+ops[1].mem.disp
+        v=read_n(a,4)
+        if v is not None and (v&~1) in watch: lines.append(f"- PC literal at 0x{x.address:08X} loads 0x{v:08X} from 0x{a:08X}")
+for x in ins:
+    m=x.mnemonic.lower()
+    if m not in ("tbb","tbh") or not x.operands or x.operands[0].type!=ARM_OP_MEM: continue
+    base=x.address+4
+    mo=x.operands[0].mem
+    for i in range(32):
+        off=read_n(base+(i if m=="tbb" else 2*i),1 if m=="tbb" else 2)
+        if off is None: continue
+        target=base+2*off
+        if target in watch:
+            lines.append(f"- {m.upper()} at 0x{x.address:08X}, table index {i}, table 0x{base:08X} -> 0x{target:08X}")
 lines += ["","## Disassembly windows",""]
-for lo,hi,label in [(0x08032F90,0x08033040,"tail target 0x08032FD0"),(0x08053180,0x08053248,"preceding function and selector thunk"),(0x08053224,0x08053244,"selector thunk"),(0x0803EC00,0x0803EE70,"event routine prologue and first half"),(0x0803EE70,0x0803F0D8,"event routine message-code branch"),(0x0803F0D0,0x0803F220,"event routine continuation"),(0x08043780,0x08043810,"NDTP task caller")]:
+for lo,hi,label in [(0x0802C7D4,0x0802C870,"selector sentinel-30 producer"),(0x0802C8CC,0x0802C8F4,"EFD1 event-flag setter wrapper"),(0x0803BF00,0x0803BF14,"EFD1 flag setter"),(0x0803EB4C,0x0803EB80,"selector-7 producer"),(0x0803F6D0,0x0803F7A0,"selector-reset path"),(0x08032F90,0x08033040,"tail target 0x08032FD0"),(0x08053180,0x08053248,"preceding function and selector thunk"),(0x08053224,0x08053244,"selector thunk"),(0x0803EC00,0x0803EE70,"event routine prologue and first half"),(0x0803EE70,0x0803F0D8,"event routine message-code branch"),(0x0803F0D0,0x0803F220,"event routine continuation"),(0x08043780,0x08043810,"NDTP task caller")]:
  lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
  for x in ins:
   if lo<=x.address<hi:lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
