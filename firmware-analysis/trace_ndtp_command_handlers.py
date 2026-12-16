@@ -54,6 +54,8 @@ def is_conditional(m):
     return m.startswith(("cbz","cbnz","beq","bne","bhi","blo","bhs","bls","bgt","blt","bge","ble","bpl","bmi","bvc","bvs","bcs","bcc"))
 def successors(x,regs,entry):
     m=x.mnemonic.lower(); nxt=x.address+x.size
+    # Calls are explored recursively by walk(); caller CFG must continue at return address.
+    if x.group(CS_GRP_CALL): return [nxt]
     if m in ("bx","bx.w") and x.op_str.strip().lower()=="lr": return []
     if m.startswith("pop") and "pc" in x.op_str.lower(): return []
     if m in ("tbb","tbh"):
