@@ -24,6 +24,7 @@ TARGETS={
  "config i companion flag":0x20014021,
  "selector source":0x20002C51,
  "event owner pointer":0x20014E98,
+ "GGA/RMC comparison field":0x20014E78,
  "event context first word":0x2001DF58,
  "GSA context field +4":0x20014EAC,
  "GSA context field +0xC":0x20014EB4,
