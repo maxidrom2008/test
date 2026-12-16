@@ -1804,8 +1804,8 @@ Workflow запускается при изменениях в `firmware-analysi
 ### Проверка task callback thunk pointer (run №276)
 
 - `trace_dispatch_chain.py` теперь ищет Thumb pointer `0x0802C88D` и helper `0x08054237` в MOVW/MOVT, raw pointer words и dispatch windows; commit `ef6a6400bfd001976e11a9d2532aad19c190266e`.
-- Actions run №276 / ID `49833793676`, head `ef6a6400bfd001976e11a9d2532aad19c190266e`, status in_progress.
-- Runs №272–275 также остаются in_progress; после их завершения проверить task table callback field XREFs и scheduler tail, затем сверить с run276 pointer scan.
+- Actions run №276 / ID `49833793676`, head `ef6a6400bfd001976e11a9d2532aad19c190266e`, completed / success (проверено по GitHub Actions API).
+- Runs №272–275 также completed / success; artifacts проверены. Итоговый разбор task-table XREFs и scheduler tail добавлен ниже.
 
 
 
