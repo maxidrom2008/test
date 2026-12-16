@@ -77,12 +77,20 @@ def successors(x,regs,entry):
             target=base+2*off
             if target in by and abs(target-entry)<WINDOW:targets.append(target)
         return sorted(set(targets))
-    if x.group(CS_GRP_JUMP):
+    if m in ("cbz","cbnz"):
         target=imm(x)
-        if target is None:return []
+        return [target & ~1,nxt] if target is not None else [nxt]
+    # Capstone group membership varies for Thumb narrow B/Bcc; use mnemonic too.
+    if m.startswith("b") and not m.startswith(("bl","bx")):
+        target=imm(x)
+        if target is None:return [nxt]
         target &= ~1
         if is_conditional(m):return [target,nxt]
         return [target]
+    if x.group(CS_GRP_JUMP):
+        target=imm(x)
+        if target is None:return []
+        return [target & ~1,nxt] if is_conditional(m) else [target & ~1]
     return [nxt]
 
 seen_calls=set(); stores=set(); calls=set(); table_calls=set()
