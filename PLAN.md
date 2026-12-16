@@ -1806,3 +1806,24 @@ Workflow запускается при изменениях в `firmware-analysi
 - `trace_dispatch_chain.py` теперь ищет Thumb pointer `0x0802C88D` и helper `0x08054237` в MOVW/MOVT, raw pointer words и dispatch windows; commit `ef6a6400bfd001976e11a9d2532aad19c190266e`.
 - Actions run №276 / ID `49833793676`, head `ef6a6400bfd001976e11a9d2532aad19c190266e`, status in_progress.
 - Runs №272–275 также остаются in_progress; после их завершения проверить task table callback field XREFs и scheduler tail, затем сверить с run276 pointer scan.
+
+
+
+### Результаты task-table callback scan — runs №272–276 (2026-12-16)
+
+- [x] Повторно проверены статусы runs №272–276: все пять завершились `completed / success`. Артефакты каждого run доступны, не expired на момент проверки:
+  - №272 / ID `49832890974`, commit `2dee61fd564b6231e715a2970980a4d4a12d761a`, artifact `17017636128`, SHA256 `ab1829f0d98b75bb104b22d0b608e6c377586238222a0a5d03d190aea7dd16a3`.
+  - №273 / ID `49832917202`, commit `57dc33a46fd02d339f8a5b8b6e3f8c939e758072`, artifact `17017146706`, SHA256 `2aeed3433fafb44d1d5a5f12c50132ed86c8b0973b9cb05a74a78ac8b7b7e978`.
+  - №274 / ID `49833164166`, commit `f2eccaf005de4b72cc4b62ea11cc82f19a8b7e6e`, artifact `17017840280`, SHA256 `ab82f9bb7385e676c8b22ddf14d8eae4b69ecc7c961ddb9948162e05220d64e6`.
+  - №275 / ID `49833187835`, commit `99a690f8e8269f071f72d9c36b3871e1ff7b0568`, artifact `17015938610`, SHA256 `1ee0caf60fd1ff03a382e09babc8e2c7e058cd6eb03661420a090ea13129f8b0`.
+  - №276 / ID `49833793676`, commit `ef6a6400bfd001976e11a9d2532aad19c190266e`, artifact `17017336867`, SHA256 `ce13bb6e016d21a71e5f161e4550ef0f19754214d58e29836d4f8cc26fc89139`.
+- [x] Все пять workflow jobs `compare` завершились success; основные шаги, включая HEX comparison/Thumb scan и artifact upload, также success. Это подтверждает успешность статического анализа, но не поведение прошивки на устройстве.
+- [x] Run276 pointer scan: raw Flash pointer `0x0802C88D` не найден; raw Flash pointer `0x08054237` не найден; MOVW/MOVT materialization `0x0802C88D` не найден. Найдено другое значение: `0x0802C8CD` формируется в `0x080317FA/0x080317FE`. Следовательно, нельзя считать, что task table регистрирует thunk `0x0802C88C`.
+- [x] Сопоставление с task-table XREF report: startup/config code по адресу `0x080317FA..0x0803182E` помещает `0x0802C8CD` в task-record fields `0x2000044C` (slot 8, +0x18; store `0x08031808`) и `0x20000468` (slot 9, +0x18; store `0x0803181C`). Для этих полей сохраняются также периодические значения из `[R0+0x3AD]`.
+- [x] Scheduler tail подтверждает, что при соответствующей ветке он читает record+0x18 в `0x08031916`, затем проходит через `0x080318DE..0x080318E2` и вызывает этот callback через `BLX R3`. Таким образом, доказан task callback `0x0802C8CC` (Thumb pointer `0x0802C8CD`) для slots 8 и 9, но это **не** thunk `0x0802C88C`.
+- [x] Функция `0x0802C8CC` проверяет bit7 в `0x20013C8D` (через `0x20013C78+0x15`), затем вызывает `0x0803BF06`, `0x080324C6`, `0x080536A8` и tail-branches к `0x08023BD0`. В ней нет прямой записи NDTP `+0x5BA`; входной R0 перезаписывается адресом глобальной структуры до проверки.
+- [x] Scheduler передаёт callback через регистр R0, указывающий на task-record counter/context (в ветке loop он формируется как record+4), а не доказанный NDTP base `0x20014EB8`. Поэтому даже совпадение callback не доказывает NDTP argument.
+- [x] Кандидат `0x0802C88C → 0x08054236` остаётся отдельной недоказанной гипотезой: thunk не найден в исследованных task callback pointer materializations/raw words. Helper `0x08054236` действительно может записать 3 в NDTP `+0x5BA`, если R0 указывает на NDTP и поле равно 0, но task-table registration и корректный аргумент не подтверждены.
+- [x] Уточнение по охвату: task-table scan охватывает найденный scheduler loop (16 records, stride `0x1C`) и поля +0x0C/+0x10/+0x14/+0x18. Отсутствие pointer в исследованных raw/MOVW/MOVT references не исключает произвольные runtime stores, aliasing или другой dispatcher; не объявлять thunk глобально unreachable.
+- [ ] Следующий шаг: восстановить и проследить writers полей task records slot 8/9 и их gating conditions; затем проверить, какие события приводят к вызову `0x0802C8CC` и влияет ли его call chain на NDTP object или только на EFD1/global event flow. Параллельно продолжить caller/registration trace `0x0802C88C` и argument provenance к `0x08054236`.
+- [x] HEX не изменялся; выводы основаны на статическом анализе и artifacts runs №272–276, без runtime-трассы физического устройства.
