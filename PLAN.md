@@ -1659,3 +1659,21 @@ Workflow запускается при изменениях в `firmware-analysi
 - Run258 `dispatch-chain-trace.md` показывает, что у `0x0802C7D4` нет найденного прямого BL/BLX caller и нет raw Thumb pointer `0x0802C7D5` во Flash (`no raw occurrence`). Тело функции действительно содержит запись selector=30, но invocation/reachability не установлены.
 - Sentinel30 понизить до низкоприоритетной гипотезы; не считать фактической причиной, пока не найден dynamic RAM callback/descriptor path. Это отличается от доказанных CLIP/RING activation gates и прямых modem-error/timeout reset stores.
 - Уточнение добавлено в `firmware-analysis/msg-empty-root-cause.md`, commit `bd07526b99cc5106e4f063f0a4f7b1fdcdecb05b`.
+
+
+## Результаты run №259 — точные окна activation/config handlers и новый callback candidate (2026-12-16)
+
+- [x] Run №259 / ID `49827019093`, commit `d9593a70b5c8674abe805b8baed09a61e1350910`, job `153524613103` завершился success; artifact `17014860999`, SHA256 `eae3de4794d74c709338aa6aaa0fa4d7c8be86144bedd2084b424fecc931cf9e`.
+- [x] Добавлены linear windows CLIP `0x08042744`, STATE `0x0804B3D6`, config handlers `0x0805020E/0x0805028A`, event routine `0x0803EBF0`, selector31 helper `0x08054236`.
+- [x] CLIP body подтверждает: нормализует входящий номер через `0x080502CC`, затем проверяет три phone slots. Для каждого требуется `(pst & 0xFE)==2`, непустой pnum, затем сравнение 15 байт с нормализованным CLIP; match branch находится в out-of-line block `0x0804279C` (store +0x5BA обнаружен command-handler CFG на `0x080427BC`). При отсутствии match handler возвращается без установки +0x5BA.
+- [x] `pnum%d` handler `0x0805020E`: index 0..2, length <=14, destination `0x20013C78+0x301+i*0x10`; сохраняет строку без нормализации, затем пишет её в persistent storage через `0x0802BDA4`.
+- [x] `pst%d` handler `0x0805028A`: index 0..2, status 0..3, destination `0x20013C78+0x300+i*0x10`; сохраняет 0x10-byte record через `0x0802BDA4`.
+- [x] `0x0804B3D6` обновляет NDTP+0x5BC по данным response buffer, а не +0x5BA; это не скрытый MSG/state writer.
+- [x] Run259 command-handler CFG: 46 unique handler targets, 83 object stores, 295 calls, 0 proven MSG-overlap hits. Но он выявил selector-event flag store `0x0804B2CE` в path, помеченном `0x0804B1FC`; это out-of-line branch target `0x0804B284`, который не виден в линейном окне `0x0804B1FC..0x0804B282`.
+- [x] Новый важный callback path: handler `0x0804B182` (table entry 7) может напрямую установить `0x0804B1FD` (= Thumb callback `0x0804B1FC`) в object+0x5C0 по store `0x0804B1E6`. Это отдельный callback target, не входивший в ранее проверенные четыре targets из descriptor tables. `0x0804AFC0` затем вызывает callback через `BLX [R4+0x5C0]` в `0x0804B08C`.
+- [ ] Callback `0x0804B1FC` требует CFG review: branch `0x0804B222 -> 0x0804B284` выходит за линейный return window; командный trace связывает эту ветку с записью `0x20017A68` в `0x0804B2CE`. Пока это подтверждённый candidate store path, но точное значение и условия ветки надо разобрать отдельно.
+- [ ] Sentinel30 consumer `0x0802C7D4` всё ещё не имеет найденного прямого caller/raw Flash pointer. Однако теперь обнаружен реальный producer global flag `0x20017A68` через callback path; поэтому нельзя окончательно списывать sentinel30 как мёртвый код, пока не проверен dynamic task/callback registration.
+- [x] Для следующего CFG прохода обновлены scripts: `trace_dispatch_chain.py` теперь ищет MOVW/MOVT materialization `0x0802C7D4` и `0x0804B1FC`, а также печатает окна `0x0804B182..0x0804B1FC` и `0x0804B1FC..0x0804B2E0`. Commit `d05d0ec995dd1181e8967d13e00fd7de71341697`.
+- [x] `trace_ndtp_candidate_calleys.py` дополнен адресами out-of-line block `0x0804B284/0x0804B2CE`. Commit `ebf3f8a7b2bec94b615c0e99d9f99e5f373c3d97`.
+- [ ] Runs №262 / ID `49828922056` и №263 / ID `49828950918` queued; прочитать artifacts после завершения и определить, есть ли MOVW/MOVT/PC-literal registration для sentinel30 consumer и точные ветви callback `0x0804B1FC`.
+- HEX не изменялся.
