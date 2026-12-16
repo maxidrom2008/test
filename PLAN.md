@@ -1731,3 +1731,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `trace_selector_event_globals.py` расширен XREF-целями для pending flag `0x20000168` и соседних scheduler state bytes/pointers `0x20000160/61/64/69/6D/6F`, commit `19cf6555663c924a86ff4443d96db4fa93eeb7b9`.
 - [ ] Runs №265/266/267/268/269 должны показать полный scheduler windows, global callback slot reads и descriptor array writes/readers; после completion проверить все artifacts.
 - HEX не изменялся.
+
+
+### Содержимое selector descriptor table 0x0805C144
+
+- Декодированы Flash words `0x0805C144..0x0805C17C` из HEX artifact. Четыре записи содержат пары data pointers:
+  - `0x0805F7EE` + `0x0805F188`: текст «01-Вызов пожарной службы»;
+  - `0x0805F674` + `0x0805F134`: «02-Вызов полиции»;
+  - `0x0805F5A2` + `0x0805F96A`: «03-Вызов скорой медицинской помощи»;
+  - `0x0805F47C` + `0x0805F134`: «04-Вызов ГИБДД».
+- Значит, callback `0x08043970` выбирает/обновляет строки emergency-services menu в `0x20002C88/0x20002C8C`, а не function pointers. Не трактовать этот table как массив callback code addresses.
+- Descriptor callback `0x08032614` устанавливает pending UI/dispatch byte `0x20000168`; связь с NDTP MSG пока не доказана. Глобальная callback/descriptor цепочка, вероятнее всего, относится к UI/emergency-service menu, и должна оставаться отдельной от NDTP object/MSG writer до доказательства обратного.
