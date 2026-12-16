@@ -1552,3 +1552,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - Startup initializer `0x08058EE0` writes 1 to `0x20013C96`; config parsing can later replace it with 0, 1 or 2.
 - RING handler `0x0804B374` requires `0x20013C96 != 0` before setting NDTP+0x5BA=1. Therefore config `ic=0` is a concrete path that prevents RING from activating the NDTP state; the event routine then sees +0x5BA=0 and exits before MSG store.
 - RING handler also checks global status bytes `0x20013F78/0x20013F88/0x20013F98`; if any has `(value & 0xFE)==2`, it suppresses the state1 transition. Their writers are being traced separately.
+
+
+## Подтверждён timeout reset через NDTP+0x178
+
+- В state-machine block `0x0804D960` читается signed halfword `0x2001F12C`. Если значение положительное, выполняется wait/переход в другой state path; если значение <=0, код увеличивает NDTP byte `+0x178` на 1.
+- Task path `0x0804D000` проверяет `NDTP+0x178 > 9`; при превышении, если +0x5BA ещё ненулевой, выполняет cleanup calls и записывает `NDTP+0x5BA=0` в `0x0804D034`.
+- Несколько state entries перезапускают global timer/counter `0x2001F12C` значениями 10, 30, 50, 100, 200, 900 и 1800; например `0x0804CD78=200`, `0x0804CD9A=50`, `0x0804CEDC=100`, `0x0804D052=100`, `0x0804D55C=30`, `0x0804D57C=100`, `0x0804D980=10`, `0x0804DA0A=900`, `0x0804E51A=30`, `0x0804E61A=1800`. Это подтверждает timer/counter semantics; точная единица времени и decrementer пока не установлены.
+- Дополнительные state paths выставляют `NDTP+0x178=0xFF` (например `0x0804D77E`, `0x0804D2DE`), что гарантированно удовлетворяет условию >9 на следующем task pass.
+- Следствие: даже без явного modem error response, истечение state timer может привести к +0x5BA=0, после чего event routine пропускает MSG writer. Это вторая конкретная причинная ветка наряду с named error handlers.
