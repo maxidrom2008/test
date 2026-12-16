@@ -1792,3 +1792,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `trace_selector_event_globals.py` расширен на 64 поля task records: offsets +0x0C/+0x10/+0x14/+0x18 для 16 slots от `0x20000354`; commit `f2eccaf005de4b72cc4b62ea11cc82f19a8b7e6e`.
 - [x] `trace_dispatch_chain.py` дополнено окно scheduler tail `0x08031910..0x08031990`; commit `99a690f8e8269f071f72d9c36b3871e1ff7b0568`.
 - [ ] Runs №272 / ID `49832890974` (candidate targets), №273 / ID `49832917202` (pending-reader window), №274 / ID `49833164166` (all task-slot XREFs), №275 / ID `49833187835` (scheduler tail) — проверить завершение и artifacts. После этого восстановить все task callback pointers и найти/исключить вызов `0x0802C7D4`.
+
+
+### Новый task callback candidate 0x0802C88C → 0x08054236
+
+- CFG window run273 показывает отдельный thunk `0x0802C88C`: `POP.W {R4,LR}; B.W 0x08054236`. Он не связан с функцией-читателем pending flag по адресу `0x0802C894`; это два adjacent code entries.
+- `0x08054236` при `NDTP+0x5BA==0` записывает `3` в +0x5BA. Если thunk `0x0802C88C` зарегистрирован как task callback и вызывается с R0=NDTP object, он может активировать event routine без CLIP/RING path.
+- Это пока только candidate: проверить task table callback slots +0x10/+0x14/+0x18 всех 16 записей, найти запись `0x0802C88D` (Thumb pointer) и восстановить аргументы callback. Не считать state=3 runtime-фактом до подтверждения регистрации/вызова.
