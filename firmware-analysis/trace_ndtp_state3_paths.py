@@ -34,7 +34,7 @@ GLOBALS={
  "task callback enable slot 8":0x20014020,
  "task callback enable slot 9":0x20014021,
  "task callback period":0x20014025,
- "sentinel receive flag":0x20017A68,
+ "sentinel receive flag":0x20017A68,\n "RTC update pending flag":0x2001E274,\n "selector source":0x20002C51,
 }
 FUNCTIONS={
  0x0802C876:"pending-state callback candidate",
@@ -44,11 +44,11 @@ FUNCTIONS={
  0x0805368E:"pending-14 event handler",
  0x08053676:"pending-15 event handler",
  0x08054236:"NDTP state-3 setter",
- 0x0802D5C0:"mode/config byte writer",
+ 0x0802D5B4:"persistent mode initializer",\n 0x0802D5C0:"mode/config byte writer",\n 0x0803EA34:"main-loop NDTP state gate and selector producer",\n 0x08035A72:"RTC event gate",\n 0x0803EBF0:"MSG event routine",\n 0x0803F04C:"MSG field writer",\n 0x08058700:"main-loop dispatcher",\n 0x08053224:"selector-source copy callback",
  0x08031780:"task-record initializer",
  0x08031860:"task scheduler",
 }
-PTRS={0x0802C877,0x0802C8CD,0x08053655,0x08053677,0x0805368F,0x08054237}
+PTRS={0x0802C7D5,0x0802C877,0x0802C8CD,0x0803EA35,0x08035A73,0x0803EBF1,0x08053225,0x08053655,0x08053677,0x0805368F,0x08054237}
 
 def word(a):
     if all(a+i in mem for i in range(4)):
@@ -158,7 +158,7 @@ windows=[
  (0x0804502A,0x08045060,"configuration update routine"),
  (0x08053654,0x080536A8,"pending-event handlers"),
  (0x08054230,0x08054250,"NDTP state-3 setter"),
- (0x08053714,0x0805374E,"descriptor callback registration by mode"),
+ (0x08053714,0x0805374E,"descriptor callback registration by mode"),\n (0x0803EA34,0x0803EB8C,"main-loop NDTP state gate and selector producer"),\n (0x08035A72,0x08035A94,"RTC event gate and MSG routine entry"),\n (0x0803EBF0,0x0803F0D8,"MSG event routine, selector guards and writer"),\n (0x08058700,0x08058794,"main-loop call order"),\n (0x08053224,0x08053244,"selector source copied into NDTP selector"),\n (0x0802D5B4,0x0802D61C,"persistent config to mode bytes"),
 ]
 for lo,hi,label in windows:
     lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
