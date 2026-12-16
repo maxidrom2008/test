@@ -1316,3 +1316,30 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Следующий шаг: выяснить writers/инициализацию `0x20015CAD`, runtime значения owner pointer `0x20014E98` и `[0x2001DF58]`, а также точный источник selector перед `0x0803F018`. Проверить scheduler path к sentinel31 и reachability `0x0802C7D4`; не считать sentinel30 активным без доказанного caller.
 - [ ] Runs №215/216 добавляют глобальный scan для `0x20015CAD`/`0x2001792C` и подробный callee trace для CCLK/CNTP/NMEA parser/time update functions; проверить после завершения.
 - Firmware HEX не изменялся.
+
+
+## Уточнение time-sync enable и GGA/RMC comparison field — runs №215/216 (2026-12-16)
+
+- [x] Run №215 / ID `49717460725`, commit `6c4d113f527213b1fe3103319d09a91e3cc1b90d`, artifact `16962763678`, SHA256 `e892b587e3dcf417b15e63a1a45c0738babf51edde4e6e4ad4d8b9f0cb736cc9`, success. XREF дополнен для `0x20015CAD` и `0x2001792C`.
+- [x] `0x20015CAD` — enable flag, который проверяет `0x08052350` перед обработкой CCLK/CNTP time response:
+  - reset to 0 в `0x08040F7E` (startup/reset path);
+  - set to 1 функцией `0x080325EA`, callsite `0x08045C6E`;
+  - clear to 0 функцией `0x080325DC`, callsite `0x08045CE6`.
+  - Callsite block находится в configuration handler, который также обрабатывает APN/Login/Pass поля; связь flag с конкретным APN/config condition вероятна по контексту, но точное условие ещё требуется подтвердить. Пока называть flag time-sync enable допустимо по его использованию в `0x08052350`, но не утверждать конкретную внешнюю настройку без дальнейшего CFG.
+- [x] `0x2001792C` — GGA parser status flag: GGA handler `0x0804F610` читает его в `0x0804F66E/0x0804F67E`, устанавливает 1 в `0x0804F6B8` после успешных coordinate/quality checks; повторно читает в `0x0804F6F0`.
+- [x] Run №216 / ID `49717479748`, commit `b594c22f4e2186187074a5faf9b0531ceab4b837`, artifact `16962092256`, SHA256 `519b3ed3eb57a94978a746b965045c58dff729cbcc5a9ca91d4774faab0415f9`, success. Candidate report расширен для `0x08052350`, CCLK/CNTP handlers, generic NMEA parser и time-response caller.
+- **Важная коррекция к owner comparison в подразделе выше:** common callback `0x0804F492` сравнивает не `0x20014E98`, а `0x20014E78` с `[0x2001DF58]`:
+  - `MOVW/MOVT R0=0x20014E58`; `LDR R0,[R0,#0x20]` => read `0x20014E78`;
+  - `MOVW/MOVT R1=0x2001DF58`; `LDR R1,[R1]` => read `0x2001DF58`.
+  - При mismatch callback очищает bit2 в mask `0x20017920` и возвращается; при match и обоих GGA/RMC bits продолжает к event handler.
+  - `0x20014E98` — отдельное поле GGA context+0x40, читаемое в `0x08050B8C`; оно не участвует в этом сравнении. Значение/семантика пары `0x20014E78` и `0x2001DF58` пока не определены; не называть её timestamp или owner без доказательства.
+- [x] Уточнена временная gate chain:
+  1. TIME mode `0x2001404E` должен быть не 0 и не 3 (`0x08039DC4`).
+  2. `0x20015CAD` должен быть ненулевым, иначе `0x08052350` не обрабатывает modem time response.
+  3. CCLK handler `0x08041EB0` или CNTP handler `0x08042864` вызывают `0x08052350` с mode1; при успешном разборе выставляется `0x2001E273=1` в `0x080525B0`. Mode2 call из `0x080454C8` очищает validity в `0x08052400`.
+  4. Затем common callback должен получить оба return codes GGA=1 и RMC=2, и comparison `0x20014E78 == [0x2001DF58]` должен пройти.
+  5. Только тогда вызывается `0x0803EBF0`, который пишет selector в NDTP MSG при selector<=28.
+- **Практический вывод-гипотеза:** если после startup `0x20015CAD` остаётся 0 (его reset path подтверждён), либо TIME mode остаётся 0/3, то CCLK/CNTP validity gate не открывается и NMEA common callback не вызывает MSG writer. Это сильная статическая причина пустого MSG, но фактическое состояние config/runtime без лога устройства пока неизвестно.
+- [ ] Run №217 добавляет `0x20014E78` в multi-global XREF, чтобы установить все прямые reads/writes GGA/RMC comparison field.
+- Следующий шаг: восстановить точный CFG/условие, которое вызывает `0x08045C6E` и включает `0x20015CAD`; определить, кто вызывает mode2 reset `0x080454C8`; проверить значение TIME mode и CCLK/CNTP response в runtime. Отдельно выяснить, кто формирует selector `0x20014960` перед `0x0803F018`.
+- Firmware HEX не изменялся.
