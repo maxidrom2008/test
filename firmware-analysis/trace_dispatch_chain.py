@@ -77,6 +77,23 @@ for x in ins:
         target=base+2*off
         if target in watch:
             lines.append(f"- {m.upper()} at 0x{x.address:08X}, table index {i}, table 0x{base:08X} -> 0x{target:08X}")
+lines += ["","## Indirect call sites after callback-field loads",""]
+indirect_sites=[]
+for i,x in enumerate(ins):
+    if not x.id: continue
+    ops=x.operands
+    if not (x.mnemonic.lower().startswith("ldr") and len(ops)>=2 and ops[0].type==ARM_OP_REG and ops[1].type==ARM_OP_MEM): continue
+    disp=ops[1].mem.disp
+    if disp not in (0x0C,0x18,0xF8,0x114,0x5B8,0x5C0): continue
+    dst=ops[0].reg
+    for y in ins[i+1:i+5]:
+        if not y.id: continue
+        if y.mnemonic.lower().startswith(("blx","bx")) and y.operands and y.operands[0].type==ARM_OP_REG and y.operands[0].reg==dst:
+            indirect_sites.append((x,y,disp,reg(ops[1].mem.base)))
+            break
+for x,y,disp,base in indirect_sites:
+    lines.append(f"- load 0x{x.address:08X}: {x.op_str} (base {base}, displacement 0x{disp:X}) -> {y.mnemonic} at 0x{y.address:08X}")
+if not indirect_sites: lines.append("- none")
 lines += ["","## Disassembly windows",""]
 for lo,hi,label in [(0x0802C7D4,0x0802C870,"selector sentinel-30 producer"),(0x0802C8CC,0x0802C8F4,"EFD1 event-flag setter wrapper"),(0x0803BF00,0x0803BF14,"EFD1 flag setter"),(0x0803EB4C,0x0803EB80,"selector-7 producer"),(0x0803F4D0,0x0803F7A0,"parser and selector-reset path"),(0x08032F90,0x08033040,"tail target 0x08032FD0"),(0x08053180,0x08053248,"preceding function and selector thunk"),(0x08053224,0x08053244,"selector thunk"),(0x0803EC00,0x0803EE70,"event routine prologue and first half"),(0x0803EE70,0x0803F0D8,"event routine message-code branch"),(0x0803F0D0,0x0803F220,"event routine continuation"),(0x08043780,0x08043810,"NDTP task caller")]:
  lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
