@@ -1619,3 +1619,9 @@ Workflow запускается при изменениях в `firmware-analysi
 - В run №251 constant-proven XREF не нашёл stores в `0x20013F78/88/98`, потому что записи используют динамический индекс `i*0x10`; это не отсутствие writer.
 - Реальные config writers подтверждены: `pst%d` handler `0x0805028A` пишет status byte в `0x20013C78 + 0x300 + i*0x10`; `pnum%d` handler `0x0805020E` копирует номер в соседнее поле `+1`. Оба ограничивают индекс диапазоном 0..2 и сохраняют изменения через flash-program helper `0x0802BDA4`.
 - Следовательно, runtime values RING guard records задаются секцией `[phones]`, а не неизвестным DMA writer; прежняя формулировка о неизвестном writer superseded.
+
+
+### Уточнение по helper `0x0802BDA4`
+
+- Ранее helper `0x0802BDA4` назывался «flash-program helper». Это слишком конкретно: тело переключает GPIOE-регистры по base `0x40021000` и использует state buffer `0x20002EF8`; по текущему коду корректнее называть его persistent external-storage writer (вероятно bit-banged serial NVM), не утверждая тип микросхемы без отдельного анализа.
+- Вызовы из `pnum%d`/`pst%d` передают storage offset в R0, source pointer в R1 и length в R2; это подтверждает сохранение параметров во внешнее энергонезависимое хранилище.
