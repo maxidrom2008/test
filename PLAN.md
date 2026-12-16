@@ -1353,3 +1353,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Отдельное поле `0x20014E98` не участвует в callback comparison; его read `0x08050B8C` относится к другому пути.
 - [ ] Продолжить mapping полей token array для GGA/RMC handlers, чтобы понять, что именно сравнивается; не называть это временем до доказательства.
 - Firmware HEX не изменялся.
+
+
+## Первый bulk-copy scan и исправление constant-provenance — run №219/220 (2026-12-16)
+
+- [x] Run №219 / ID `49718652956`, commit `fb18d91084f487f91a1ca1c79581a07c5c8db446`, job `153156571223`, artifact `16963155214`, SHA256 `a6fee351a3ffba1d84a24c2f2d18124bb1a8081d2e5377c870c4295bbdd64bf7`, success.
+- [x] Добавлен `firmware-analysis/trace_ndtp_bulk_copy.py`; сканирует direct calls к memcpy `0x08020D78`, memmove `0x08020E02`, zero-fill `0x08020F0A`.
+- [x] Предварительный scan не нашёл вызова memcpy/memmove с доказанным source/destination overlap NDTP MSG `0x20015496` или event-object MSG `0x2001E536`. Единственный доказанный copy между двумя адресами event-object range — `0x08032876`, source `0x2001E3C8`, destination `0x2001E3FA`, size `0x32`; он не доходит до MSG.
+- [x] Scan показал, что NDTP object clearing происходит через zero-fill helper `0x08020F0A` с длиной `0x679` в `0x0804AF90`; вызов подтверждён caller provenance `0x0804CBB0` с NDTP object. Это очищает весь объект, включая MSG, и не является заполнением ненулевым кодом.
+- [ ] Ограничение первого report: линейный register propagation переносил значения через CFG branches/между функциями и выдавал ложные аргументы для части вызовов. Не использовать его таблицу аргументов как доказательство. Скрипт исправлен: reset на branch/return, явные ABI для memset, seeded proven function arguments. Проверить новый run №220.
+- [ ] После проверки run220 проследить callback pointer в slot+8, который вызывается из `0x0804373A`; local slot scan не нашёл его stores. Затем расширить проверку dynamic memcpy/DMA/descriptor aliases, которые не материализуют абсолютные адреса в коде.
+- Firmware HEX не изменялся.
