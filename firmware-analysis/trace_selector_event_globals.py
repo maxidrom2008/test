@@ -20,8 +20,6 @@ TARGETS={
  "RTC parsed time field":0x2001E278,
  "TIME mode":0x2001404E,
  "SEL config mode":0x20013E6E,
- "config i flag":0x20014020,
- "config i companion flag":0x20014021,
  "selector source":0x20002C51,
  "event owner pointer":0x20014E98,
  "GGA/RMC comparison field":0x20014E78,
