@@ -1569,3 +1569,15 @@ Workflow запускается при изменениях в `firmware-analysi
 - RING guard bytes `0x20013F78`, `0x20013F88`, `0x20013F98`: direct constant-proven scan found reads at `0x0804B38C` and `0x080461A2/0x080461A6/0x080461B0`, but zero writes. Their runtime values/writers remain unknown (possible indirect/owner/DMA path).
 - Task table `0x20000354`: callback fields for slot 8/9 are written at `0x08031808` (slot8 event callback `+0xF8 = 0x2000044C`) and `0x0803181C` (slot9 event callback `+0x114 = 0x20000468`). No constant-proven reads of these fields or periodic callback fields `0x20000440/0x2000045C` were found. Scheduler reads periodic callback pointers via dynamic entry pointer at `0x0803183E`, but event callback invocation is not established.
 - Together with the zero-initialized enable bytes `0x20014020/21`, this keeps optional callback `0x0802C8CC` / sentinel-31 path low priority; no evidence that it is registered or called in default configuration.
+
+
+## Подтверждён Caller-ID whitelist path: `CLIP` → NDTP state
+
+- Command/response table: handler pointer `0x08042745` at `0x0805DB6C` corresponds to name pointer at `0x0805DA7C` → string `"CLIP"` (index 36). Function entry is `0x08042744`.
+- `CLIP` handler normalizes incoming caller-ID from NDTP buffer `object+0x138` via `0x080502CC`, then iterates 3 phone records at global base `0x20013C78 + 0x300 + i*0x10`.
+- Record layout: status byte `pst[i]` at `0x20013F78 + i*0x10`; phone string `pnum[i]` at status address +1. A record is active when `(pst & 0xFE)==2`, i.e. status 2 or 3. For each active record, handler compares incoming caller-ID with stored pnum string using `0x08020CE2` over 15 bytes.
+- On a match, if global `ic` flag `0x20013C96 != 0`, handler writes global timer `0x2001F170=100` and sets NDTP+0x5BA=1 if it was zero. If there is no active record match, it returns without activating state.
+- Config parser table at `0x0805DCB0/0x0805DCB8`: `pnum%d` → handler `0x0805020F`; `pst%d` → handler `0x0805028B`. Both accept index 0..2. pnum length max 14; pst value must be 0..3. Values are persisted via flash-program helper `0x0802BDA4`.
+- Config section name is `"phones"` at `0x080609CA`; format string `0x080600D8` serializes three `pst%d`/`pnum%d` pairs.
+- RING handler `0x0804B374` is the complementary path: if none of the three pst records is active and `ic != 0`, it sets NDTP+0x5BA=1 for an unrestricted RING. If any pst record is active, it deliberately suppresses generic RING activation and relies on CLIP match.
+- Therefore active `pst0..2` plus nonmatching incoming `pnum0..2` leaves +0x5BA=0; event routine then exits before MSG write. This is a fully traced, configuration-dependent cause of empty MSG. Verify `[phones]`, `pst0..2`, `pnum0..2`, and `ic` on the device before considering any firmware patch.
