@@ -1343,3 +1343,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Run №217 добавляет `0x20014E78` в multi-global XREF, чтобы установить все прямые reads/writes GGA/RMC comparison field.
 - Следующий шаг: восстановить точный CFG/условие, которое вызывает `0x08045C6E` и включает `0x20015CAD`; определить, кто вызывает mode2 reset `0x080454C8`; проверить значение TIME mode и CCLK/CNTP response в runtime. Отдельно выяснить, кто формирует selector `0x20014960` перед `0x0803F018`.
 - Firmware HEX не изменялся.
+
+
+## Результат GGA/RMC comparison-field XREF — run №217 (2026-12-16)
+
+- [x] Run №217 / ID `49718223537`, commit `4b9135faed664d9eed575e3d7a611355443a6708`, job `153155102676`, artifact `16962144301`, SHA256 `a8e6649107f161420b20747bcfb58ebf7b09ea7767177c65640655ffd545953c`, success.
+- [x] Global XREF для `0x20014E78` подтвердил один writer: `0x0804F61A` (GGA parser, store через context pointer R8 +0x20). Прямые reads: `0x0804F66E`, `0x0804F6F0`, `0x0804F4CE` (common callback сравнение).
+- [x] Common callback сравнивает содержимое `0x20014E78` с содержимым `0x2001DF58`, а не адреса объектов. Поэтому прежнее описание этого условия как pointer/owner equality было неверным. Корректное обозначение — **GGA/RMC parsed-field equality gate**; семантика самого parsed field ещё не установлена.
+- [x] Отдельное поле `0x20014E98` не участвует в callback comparison; его read `0x08050B8C` относится к другому пути.
+- [ ] Продолжить mapping полей token array для GGA/RMC handlers, чтобы понять, что именно сравнивается; не называть это временем до доказательства.
+- Firmware HEX не изменялся.
