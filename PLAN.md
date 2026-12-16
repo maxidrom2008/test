@@ -1923,3 +1923,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] The three `pst/pnum` slots remain zero/empty in the BSS-backed default config because the defaults routine does not populate offsets `+0x300..+0x32F`. Thus a factory-default device has `ic=1`, `sel=0`, and no active nonempty whitelist records.
 - [x] Consequence: with factory defaults, a RING event should activate NDTP state1 through the generic RING path (because `ic != 0` and there are no active nonempty whitelist records). If the device receives RING but state remains 0, the strongest configuration suspect is a valid persisted config containing at least one active nonempty `pst/pnum` slot that does not match the incoming CLIP; this suppresses generic RING activation and the CLIP match path then fails. Alternative suspects are `ic=0`, RING handler not reached, or a later reset.
 - [ ] Verify on device: read `ic`, `sel`, all three `pst/pnum` slots, and compare the normalized incoming caller number with each active pnum. Do not clear or rewrite persistent config until its current contents are captured.
+
+### Command-table mapping for whitelist and mode settings
+
+- [x] `pnum%d` command-table entry: string pointer `0x080606E8`, handler Thumb pointer `0x0805020F` (code `0x0805020E`).
+- [x] `pst%d` command-table entry: string pointer `0x0806070D`, handler Thumb pointer `0x0805028B` (code `0x0805028A`).
+- [x] `ic` command-table entry: string pointer `0x080606D3`, handler Thumb pointer `0x08041A95` (code `0x08041A94`).
+- [x] `sel` command-table entry: string pointer `0x08060840`, handler Thumb pointer `0x08053155` (code `0x08053124` via wrapper `0x08053154`).
