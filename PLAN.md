@@ -1699,3 +1699,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - MOVW/MOVT scan в run263 нашёл materialization callback pointer `0x0804B1FD` в `0x0804B1E2`, но не нашёл materialization `0x0802C7D5`. Это подтверждает установку global callback, но не invocation sentinel30 consumer.
 - Важно: `0x0804B1E6` пишет в global slot `0x20014670` (base `0x200140B0` +0x5C0), не в NDTP slot `0x20015478`. Callback `0x0804B1FC` и его flag path не считать прямым NDTP MSG writer.
 - Следующий шаг: trace global slot `0x20014670` read/call sites и полностью разобрать `0x08032614`; затем установить, какой selector/state реально ставится descriptor callback и есть ли путь к event routine `0x0803EBF0`.
+
+
+### Следующая гипотеза: descriptor callback arrays в RAM
+
+- `0x0804B334` при global flag!=0 вызывает `0x0804ACAE`; thunk передаёт descriptor `0x0805C304` в `0x08032FD0`.
+- Descriptor +0x18 указывает не на Flash, а на RAM array `0x20002C70`; dispatcher читает четыре function pointers из `0x20002C70..0x20002C7C` и копирует ненулевые в `0x20002C80..0x20002C8C`, затем вызывает callback `0x08032614`.
+- Это потенциальный динамический путь, который объясняет отсутствие raw Thumb pointer `0x0802C7D5` во Flash: если функция или промежуточный dispatcher лежит в RAM array, raw Flash pointer scan не обнаружит связь.
+- `trace_selector_event_globals.py` расширен XREF-целями для active descriptor pointer `0x20002C0C`, source callback array `0x20002C70..0x20002C7C` и copied callback array `0x20002C80..0x20002C8C`. Commit `5104625c50546c8a97230710fe265016af59f5fe`.
+- После Actions run проверить все writers/readers этих восьми pointer slots; отдельно disassemble `0x08032614` и определить, вызывает ли он эти callbacks, меняет ли selector `0x20014960` или запускает `0x0803EBF0`.
