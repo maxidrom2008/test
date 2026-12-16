@@ -1905,3 +1905,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Mode-B=7 remains a second state3 route through slot +0x18 callback `0x0802C876`, but startup classifier runs before config restore and sees zeroed input-array element 0. This route needs a later write to `0x20003196` plus a re-execution of the classifier; neither has been found statically.
 - [ ] Remaining device-specific fact: actual persisted `sel` value. Static firmware proves the default is 0 when no valid persistent config exists, but cannot reveal the user's EEPROM/NVM contents. The most likely static explanation for empty MSG is `sel=0/3` plus no CLIP/RING whitelist activation, or `sel=1` forcing selector7. Verify `0x20013E6E` / `sel` on the device before changing it.
 - [x] No HEX modification. This is the narrowest static root-cause result; final confirmation requires the device's current `sel`, whitelist and runtime RAM values.
+
+
+### Runtime configuration map for final device check (2026-12-16)
+
+- [x] `ic` command-table entry: string at `0x080606D3`, handler pointer `0x08041A95` (code `0x08041A94`). It accepts values 0..2, stores at config base `0x20013C78 + 0x1E = 0x20013C96`, and persists through `0x0802BDA4`. CLIP/RING handlers test this byte for nonzero.
+- [x] `pst%d` records: `pst0=0x20013F78`, `pst1=0x20013F88`, `pst2=0x20013F98`. Handler accepts index 0..2 and status 0..3.
+- [x] `pnum%d` strings: `pnum0=0x20013F79`, `pnum1=0x20013F89`, `pnum2=0x20013F99`; each slot is 16 bytes, number length <=14 plus terminator.
+- [x] Active whitelist predicate is `(pst & 0xFE) == 2` and nonempty pnum. CLIP must match the normalized incoming number against one of these active pnum slots; only then, with `ic != 0`, does CLIP activate NDTP state1.
+- [x] RING with `ic != 0` activates state1 only if there are no active nonempty whitelist records. If at least one active nonempty record exists, generic RING activation is suppressed; the subsequent CLIP must match.
+- [ ] Final device check should capture `ic` at `0x20013C96`, `sel` at `0x20013E6E`, three `pst/pnum` pairs above, NDTP state `0x20015472`, selector `0x20014960`, mode B `0x2001409D`, pending flag `0x20000168`, and MSG field `0x20015496` during an incoming CLIP/RING cycle.
