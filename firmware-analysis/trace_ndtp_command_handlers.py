@@ -93,7 +93,8 @@ def successors(x,regs,entry):
         return [target & ~1,nxt] if is_conditional(m) else [target & ~1]
     return [nxt]
 
-seen_calls=set(); stores=set(); calls=set(); table_calls=set()
+seen_calls=set(); stores=set(); calls=set(); table_calls=set(); global_stores=set()
+WATCHED_GLOBALS={0x20014960:"NDTP selector",0x20017A68:"sentinel-30 flag",0x2001EFD1:"sentinel-31 flag"}
 def walk(entry,initial,depth=0,chain=()):
     if depth>MAX_DEPTH or entry not in by:return
     # Stack locals are function-frame scoped; do not leak a caller's SP-relative aliases into a callee.
@@ -121,8 +122,12 @@ def walk(entry,initial,depth=0,chain=()):
                 if base is None or (o.mem.index and idx is None):continue
                 scale=o.mem.scale if o.mem.scale else 1
                 ea=(base+o.mem.disp+(idx*scale if idx is not None else 0))&0xFFFFFFFF
+                sz=width(m)
+                if ea in WATCHED_GLOBALS:
+                    src=reg(ops[0].reg) if ops and ops[0].type==ARM_OP_REG else "?"
+                    global_stores.add((x.address,ea,sz,m,x.op_str,src,regs.get(src),chain))
                 if OBJECT<=ea<OBJECT+0x1000:
-                    sz=width(m);hit=ea<=FIELD<ea+sz
+                    hit=ea<=FIELD<ea+sz
                     stores.add((x.address,ea,sz,m,x.op_str,hit,chain))
         # Calls: direct or statically-known indirect callees; preserve callee-saved registers.
         if x.group(CS_GRP_CALL):
@@ -206,12 +211,13 @@ for target,labels in sorted(entries.items()):
         walk(target,seed,0,(target,))
 # Callback pointers installed by handler 0x0804B182 and invoked through object+0x5B8/+0x5C0.
 walk(0x0804491C,{"r0":OBJECT,"r1":0x200140B0,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804491C,))
-walk(0x0804B1FC,{"r0":OBJECT,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804B1FC,))
-walk(0x0804EC40,{"r0":OBJECT,"r1":0x0804EC41,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804EC40,))
+walk(0x0804B1FC,{"r0":OBJECT,"r1":0x0804B1FD,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0804B1FC,))
+walk(0x0804EC40,{"r0":0x200140B0,"r1":0x0804EC41,"r4":0x200140B0,"r5":0x20000078,"r7":0x200140B0},0,(0x0804EC40,))
 walk(0x08053AB0,{"r0":OBJECT,"r1":0x08053AB1,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x08053AB0,))
 walk(0x0803DF0E,{"r0":OBJECT,"r1":0x0803DF0F,"r4":OBJECT},0,(0x0803DF0E,))
 walk(0x08036588,{"r0":OBJECT,"r1":0x08036589,"r4":OBJECT},0,(0x08036588,))
 walk(0x0803DE8E,{"r0":OBJECT,"r1":0x0803DE8F,"r4":OBJECT},0,(0x0803DE8E,))
+walk(0x0802C7D4,{"r0":OBJECT,"r4":OBJECT,"r5":0x20000078,"r7":0x200140B0},0,(0x0802C7D4,))
 # Include parser itself with its proven object, stream and context registers.
 walk(0x0804AFC0,{"r0":OBJECT,"r1":0x20000078,"r4":OBJECT,"r5":0x20000078,
                  "r7":0x200140B0,"r8":NAMES,"r9":HANDLERS},0,(0x0804AFC0,))
@@ -238,6 +244,11 @@ hits=[s for s in stores if s[5]]
 for a,ea,sz,m,op,hit,chain in sorted(hits):
     lines.append(f"- 0x{a:08X}: {m} {op}; range 0x{ea:08X}..0x{ea+sz-1:08X}; call path "+" -> ".join(f"0x{x:08X}" for x in chain))
 if not hits:lines.append("- No proven object-alias store overlaps MSG in this scan.")
+lines += ["","## Stores to selector/event globals from traced handler paths",""]
+for a,ea,sz,m,op,src,val,chain in sorted(global_stores):
+    path=" -> ".join(f"0x{x:08X}" for x in chain)
+    lines.append(f"- 0x{a:08X}: {WATCHED_GLOBALS[ea]} 0x{ea:08X}; {m} {op}; source {src}={val}; path {path or '(entry)'}")
+if not global_stores:lines.append("- none")
 lines += ["","## Calls receiving NDTP object/interior pointers",""]
 for a,t,args,chain in sorted(calls,key=lambda x:x[0]):
     target=f"0x{t&~1:08X}" if isinstance(t,int) else "indirect/unknown"
