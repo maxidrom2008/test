@@ -104,3 +104,17 @@ The mode-B=7 callback path at `0x0802C876` is registered, but its classifier run
 
 
 The poller helper `0x0804AD2C` reads peripheral register `[base+0x10]`, ANDs it with the supplied mask, and returns 1 when any masked bit is set. The task poller wrappers invert that result with `CLZ/LSR`, so their returned readiness bit is 1 when the peripheral status mask is clear. For slots 0 and 6 these are masks `0x1000` and `0x0400` at `0x40021010`. Thus the `sel` branch is hardware-gated: it runs when the corresponding status bit is clear and the scheduler's counter threshold is met.
+
+
+## Exact CLIP/RING configuration addresses
+
+The `ic` command is confirmed in the command table (string `ic` at `0x080606D3`, handler `0x08041A94`). It accepts 0..2 and stores at `0x20013C96` (config base +0x1E); CLIP and RING both require this byte to be nonzero.
+
+The three whitelist slots are stored in the config block as 16-byte records:
+- slot 0: `pst=0x20013F78`, `pnum=0x20013F79`;
+- slot 1: `pst=0x20013F88`, `pnum=0x20013F89`;
+- slot 2: `pst=0x20013F98`, `pnum=0x20013F99`.
+
+A slot is active when `(pst & 0xFE) == 2` and its pnum string is nonempty. CLIP activates state1 only when the normalized caller number matches one of these active slots and `ic != 0`. RING activates state1 generically only when `ic != 0` and there are no active nonempty whitelist slots; any active nonempty slot suppresses generic RING activation, even if the incoming caller does not match it.
+
+For a device-side proof, the minimal snapshot is: `ic` (`0x20013C96`), `sel` (`0x20013E6E`), the six whitelist fields above, NDTP state (`0x20015472`), selector (`0x20014960`), mode B (`0x2001409D`), pending flag (`0x20000168`), and MSG (`0x20015496`).
