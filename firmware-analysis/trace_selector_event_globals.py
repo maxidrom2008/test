@@ -35,6 +35,8 @@ TARGETS={
  "NDTP global state counter +2":0x2001F12A,
  "NDTP global timer field +0x48":0x2001F170,
  "callback setter dispatch pointer":0x200160D0,
+ "global modem callback slot +0x5B8":0x20014668,
+ "global modem callback slot +0x5C0":0x20014670,
  "NDTP object type +0x65":0x20014F1D,
  "NDTP object timeout marker +0x178":0x20015030,
  "NDTP object state selector +0x1A0":0x20015058,
