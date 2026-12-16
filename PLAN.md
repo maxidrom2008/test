@@ -1581,3 +1581,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - Config section name is `"phones"` at `0x080609CA`; format string `0x080600D8` serializes three `pst%d`/`pnum%d` pairs.
 - RING handler `0x0804B374` is the complementary path: if none of the three pst records is active and `ic != 0`, it sets NDTP+0x5BA=1 for an unrestricted RING. If any pst record is active, it deliberately suppresses generic RING activation and relies on CLIP match.
 - Therefore active `pst0..2` plus nonmatching incoming `pnum0..2` leaves +0x5BA=0; event routine then exits before MSG write. This is a fully traced, configuration-dependent cause of empty MSG. Verify `[phones]`, `pst0..2`, `pnum0..2`, and `ic` on the device before considering any firmware patch.
+
+
+### Формат pnum и точное сравнение Caller ID
+
+- Входящий CLIP нормализуется helper `0x080502CC`: пропускаются пробелы/кавычки, при отсутствии leading `+` он добавляется.
+- Config handler `pnum%d` (`0x0805020E`) копирует сохранённое значение через `0x08020C48` (обычный string copy), без такой нормализации.
+- Сравнение в CLIP handler выполняется helper `0x08020CE2` на 15 байтах. Поэтому pnum должен совпадать с нормализованной строкой CLIP, включая leading `+`; номер без `+` в конфиге может не совпасть с тем же номером во входящем CLIP.
