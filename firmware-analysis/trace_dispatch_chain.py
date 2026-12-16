@@ -52,6 +52,7 @@ watch={0x0802C8CC,0x0803BF06,0x0802C7D4,0x0803EB4C,0x0803F6D0}
 # Resolve MOVW/MOVT and PC-relative literal constants that materialize watched code addresses.
 low={}
 for x in ins:
+    if not x.id: continue
     ops=x.operands
     m=x.mnemonic.lower()
     if m.startswith("movw") and len(ops)>=2 and ops[0].type==ARM_OP_REG and ops[1].type==ARM_OP_IMM:
@@ -65,6 +66,7 @@ for x in ins:
         v=read_n(a,4)
         if v is not None and (v&~1) in watch: lines.append(f"- PC literal at 0x{x.address:08X} loads 0x{v:08X} from 0x{a:08X}")
 for x in ins:
+    if not x.id: continue
     m=x.mnemonic.lower()
     if m not in ("tbb","tbh") or not x.operands or x.operands[0].type!=ARM_OP_MEM: continue
     base=x.address+4
