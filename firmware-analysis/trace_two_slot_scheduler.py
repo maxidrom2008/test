@@ -60,7 +60,7 @@ FUNCTIONS = {
     0x0803EBF0: "MSG event routine",
     0x0803F04C: "MSG field writer",
 }
-PTRS = {0x0802C877, 0x0802C7D5, 0x0802C8CD, 0x08054237}
+PTRS = {0x0802C877, 0x0802C7D5, 0x0802C8CD, 0x08054237, 0x08053155, 0x08053125}
 GLOBALS = {
     "secondary scheduler base": 0x200001FC,
     "slot0 record +0": 0x200001FC,
@@ -257,6 +257,27 @@ lines += ["", "## Raw Thumb pointer scan (all byte offsets in initialized Flash)
 for ptr in sorted(PTRS):
     hits = [a for a in addrs if word(a) == ptr]
     lines.append(f"- 0x{ptr:08X}: " + (", ".join(f"0x{x:08X}" for x in hits) if hits else "no raw occurrence"))
+
+lines += ["", "## Command-table registration for the sel mode setter", ""]
+for ptr in (0x08053155, 0x08053125):
+    hits = [a for a in addrs if word(a) == ptr]
+    for a in hits:
+        name_ptr = word(a - 4) if a >= 0x08000004 else None
+        name = ""
+        if name_ptr is not None and 0x08000000 <= name_ptr < 0x09000000:
+            chars = []
+            for k in range(32):
+                ch = mem.get(name_ptr + k, 0)
+                if ch == 0:
+                    break
+                if ch < 32 or ch > 126:
+                    chars = []
+                    break
+                chars.append(chr(ch))
+            name = "".join(chars)
+        lines.append(f"- handler pointer 0x{ptr:08X} at 0x{a:08X}; preceding string pointer 0x{(name_ptr or 0):08X} -> {name!r}; following word 0x{(word(a + 4) or 0):08X}")
+if not any("handler pointer" in x for x in lines):
+    lines.append("- no command-table registration found")
 
 lines += ["", "## Constant-proven RAM reads/writes", ""]
 events = {name: [] for name in GLOBALS}
