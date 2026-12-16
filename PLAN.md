@@ -1375,3 +1375,21 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Следующий фокус: indirect callback в `0x0804373A`, который загружает function pointer из selected slot+8 (slot bases object+0/+0xC/+0x18; pointer fields object+8/+0x14/+0x20). Установить все writers/initializers этих callback pointer fields и возможные targets. Существующий local slot scan не нашёл stores; подтвердить, остаются ли они нулевыми после `0x0804AF98` и init path.
 - [ ] Затем проследить возможные dynamic pointer/DMA/descriptor writes к NDTP+0x5DE. NMEA event path пишет в другой object `0x2001DF58+0x5DE`; прямого copy этого байта в NDTP MSG пока не найдено.
 - Firmware HEX не изменялся.
+
+
+## Runtime-selected slot callbacks в NDTP task handler (2026-12-16)
+
+- [x] Run №221 / ID `49719926166`, commit `915a5f558c71244851557945803f5d68765af69f`, artifact `16962833611`, success: расширенные seeds в slot scan всё ещё не проходили все CFG branches. Его вывод "callback slot writes none" неполон.
+- [x] Полное дизассемблирование `0x08043710` выявило branch-specific stores в selected slot+8:
+  - `0x080437A4`: clear callback pointer = 0;
+  - `0x08043814`: install Thumb pointer `0x0803DF0F` -> code `0x0803DF0E`;
+  - `0x0804383C`: install `0x08036589` -> code `0x08036588`;
+  - `0x08043860`: install `0x0803DE8F` -> code `0x0803DE8E`.
+  Slot base is selected from object+0x0/+0xC/+0x18; callback pointer fields are object+0x8/+0x14/+0x20. Pointer is invoked at `0x0804373A` with R0=NDTP object.
+- [x] Тела всех трёх runtime callback targets проверены:
+  - `0x0803DF0E` and `0x0803DE8E` update slot status and per-index counters at object+0x5EC/+0x5F6/+0x5F8; do not write MSG +0x5DE.
+  - `0x08036588` checks slot state and returns boolean; no MSG write.
+- [x] Следовательно, известные runtime-selected slot callbacks также исключены как direct MSG writers. Script `trace_ndtp_slot_callback.py` дополнен явными CFG-resolved stores; candidate callee script дополнен тремя targets.
+- [x] Run №222 / ID `49719954761`, commit `5a746e5d8279dd8238af85c50b5dda8f2a8e6534`, artifact `16963428577`, success: расширенный candidate report содержит `0x0804E2F0`, `0x08043710`, `0x0804B08C`, `0x0804E714`, `0x08034004`; в видимых телах MSG writer не найден.
+- [ ] Следующий главный приоритет — 60 modem-response handlers, вызываемых parser `0x0804AFC0`. Run №223 расширяет анализ их CFG, TBB/TBH и static Flash table indirect calls до depth5.
+- Firmware HEX не изменялся.
