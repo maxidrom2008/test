@@ -1233,3 +1233,26 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Actions run №206 / ID `49714306894` и run №207 / ID `49714322773` созданы на последовательных commits; на момент записи оба queued. Run207 включает обновлённый workflow. Не делать вывод о результатах сканирования до artifact.
 - Следующий шаг: дождаться run207, проверить `ndtp-command-handler-trace.md`; при MSG overlap пройти точную caller/callee chain и вычислить фактический write range. Если direct hits отсутствуют, расширить анализ на indirect callback targets и указатели, загруженные из mutable RAM.
 - HEX не изменялся.
+
+
+## Окончательная верификация NDTP MSG writer по run №205 и продолжение selector provenance (2026-12-16)
+
+- [x] Run №205 / ID `49634227554`, commit `1edd6492eed2fdc849933b6e80fca8bec23fe2bd`, job `152863337254` завершился `success`; artifact ID `16924593258`, SHA256 `d92eb1e322a7ce1c1094f048d6d6a42d6431a0a3db4812fe529b91c0fa74f00c`, скачан в `/mnt/data/gd32f450-analysis-run205.zip`, распакован в `/tmp/fw205`.
+- **Критическая коррекция:** исторический подраздел выше «0x0803F04C НЕ пишет NDTP MSG» считать ошибочным и superseded. Полный CFG/register-lifetime trace в `ndtp-msg-object-trace.md` доказывает:
+  - В `0x0803EBF0` R8 первоначально = `0x2001DF58`, но перезаписывается в `0x0803EE80` (MOVW #0x4EB8) и `0x0803EE94` (MOVT #0x2001), после чего R8=`0x20014EB8`.
+  - Между `0x0803EE94` и `0x0803F04C` нет записи в R8.
+  - R7=`0x20014960`; `0x0803F018` загружает из него selector в R0. До store `0x0803F04C` R0 не изменяется.
+  - `0x0803F01A` проверяет `R0<=0x1C` (28). При `R0>28` переход на `0x0803F0D0` пропускает store; иначе `0x0803F04C: STRB R0,[R8,#0x5DE]` пишет точно в `0x20014EB8+0x5DE = 0x20015496`. Это подтверждённый реальный writer NDTP MSG.
+  - После успешной записи `0x0803F050/0x0803F052` увеличивают NDTP `object+0x658`.
+- Значения selector:
+  - Валидные producer paths включают 2/9/14/21/25 через handlers `0x0804A0C2/DA/F2/10A/122`, 7 через `0x0802C83A` и `0x0803EB5A`, а event handler может формировать 10/16.
+  - Sentinel 31 устанавливается в `0x0803EF6E`, когда `0x2001EFD1==1`; 31>28 и MSG store пропускается.
+  - Sentinel 30 устанавливается в `0x0802C80E`, когда `0x20017A68!=0` и NDTP `+0x5BA<=1`; 30>28 и MSG store пропускается.
+  - Selector 0 также проходит порог и записывается как нулевой байт; поэтому «store выполнился» не означает «MSG стал непустым».
+- Event handler вызывается из main loop через `0x08035A8E`, когда `0x2001E274` выставлен, и из второго owner/state path через `0x0804F4FC`. RTC-driven flag path зависит от `TIME` mode `0x20013C78+0x3D6`: режимы 0 и 3 подавляют событие; допустимые для event path режимы — 1,2,4,5,6,7. Начальное BSS значение TIME — 0, пока конфигурация не загрузит другое.
+- Дополнительная проверка task-slot callbacks: `0x080437A4` очищает slot callback перед builder call; другие установки `0x08043814/0x0804383C/0x08043860/0x080438E8` указывают на `0x0803DF0E/0x08036588/0x0803DE8E/0x0803DEC8`. Их тела проверяют slot state и/или обновляют счётчики `+0x5EC/+0x5F6/+0x5F8`, но не пишут MSG.
+- Найдена дополнительная owner-table зацепка: raw records `0x0805ECC0` и `0x0805ECD0` содержат общий callback pointer `0x0804F493` (entry `0x0804F492`), context pointers соответственно `0x2001DF58` и `0x20014EA8`, а также follow-up handlers `0x0804F7E2` и `0x0804F778`. `0x0804F492` проверяет owner/state и может передавать управление в `0x0803EBF0`; происхождение таблицы и runtime выбор записи ещё не доказаны.
+- [x] Добавлены `0x0804F778` и `0x0804F7E2` в targets `firmware-analysis/trace_ndtp_candidate_callees.py`. Commit `29265ca8e6664dbac0664727ee99e060ba985199`; run №208 / ID `49715301629` queued для разбора этих handler bodies.
+- [ ] Run №207 / ID `49714322773` (commit `fb4daeb2713d8f7e4c6601b79c36e13e29ff68b7`) выполняется; job `153142240823`, 20 шагов завершено, активен `Inspect NDTP candidate callees`. Он включает отдельный trace 60 modem-command handlers; проверить artifact после завершения.
+- Следующий приоритет: определить, какое значение реально попадает в `0x20014960` перед `0x0803F018`, и какой из gates активен: TIME mode/RTC event, owner-state callback, sentinel31 scheduler flag, sentinel30 RECEIVE flag, либо selector 0. Для этого разобрать `0x0804F778/0x0804F7E2`, owner table `0x0805ECC0`, и установить source/runtime value для `0x2001EFD1`, `0x20017A68`, `0x20002C51`, `TIME` mode. Не патчировать HEX без целевого runtime selector.
+- Исходный HEX не изменялся.
