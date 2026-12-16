@@ -27,6 +27,8 @@ TARGETS={
  "event context first word":0x2001DF58,
  "GSA context field +4":0x20014EAC,
  "GSA context field +0xC":0x20014EB4,
+ "time-update enable flag":0x20015CAD,
+ "GGA parser status flag":0x2001792C,
 }
 ih=IntelHex(str(HEX)); mem={a:ih[a] for a in ih.addresses()}
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True; md.skipdata=True
