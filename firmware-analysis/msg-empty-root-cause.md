@@ -92,7 +92,7 @@ The reset loader zero-fills BSS before application initialization. In `0x0804C2E
 
 The persistent config restore copies `0x410` bytes from buffer `0x200031A8` into config base `0x20013C78`. The `sel` byte at offset `+0x1F6` (`0x20013E6E`) is part of this block. If persistent data is invalid, defaults routine `0x08058E98` runs; it does not write `+0x1F6`, so default `sel=0`. The `sel` handler `0x08053124` stores a new value and persists it through `0x0802BDA4`.
 
-The main loop calls the 16-slot scheduler `0x0803185C` before the state/selector gate `0x0803EA34`. Slots 0 and 6 are initialized with `0x08031689` (status bit0 callback), `0x0802C7D4` (+0x10), and `0x0802C876` (+0x18). The scheduler reaches `0x0802C7D4` early; when mode-B predicate is false (the startup/default mode-B=0 case), this callback consults `sel`:
+The main loop calls the 16-slot scheduler `0x0803185C` before the state/selector gate `0x0803EA34`. Slots 0 and 6 are initialized with hardware pollers `0x08031689` / `0x080316A3` at +0x0C, `0x0802C7D4` at +0x10, and `0x0802C876` at +0x18. The pollers query `0x40021000` with masks `0x1000` and `0x0400`; their boolean return is merged into status byte +5, so callback execution is gated by peripheral status and scheduler counters. The scheduler reaches `0x0802C7D4` early; when mode-B predicate is false (the startup/default mode-B=0 case), this callback consults `sel`:
 
 - `sel=0` or `sel=3`: no state3 activation here. If CLIP/RING whitelist logic also does not activate state1, the following state gate sees state0 and selects reserved selector7.
 - `sel=1`: callback writes selector7 directly.
