@@ -246,6 +246,16 @@ seed_functions = {
     0x0804AEFC: ({"r0":OBJECT}, "object callback R0=OBJECT"),
     0x0804AF54: ({"r0":OBJECT}, "object callback R0=OBJECT"),
     0x0804AF72: ({"r0":OBJECT}, "object callback R0=OBJECT"),
+    0x08041678: ({"r0":OBJECT}, "main state callback R0=OBJECT"),
+    0x08044FBA: ({"r0":OBJECT}, "main state callback R0=OBJECT"),
+    0x08044FAA: ({"r0":OBJECT}, "main state callback R0=OBJECT"),
+    0x0803DE8E: ({"r0":OBJECT}, "task-slot callback R0=OBJECT"),
+    0x0803DF0E: ({"r0":OBJECT}, "task-slot callback R0=OBJECT"),
+    0x08036588: ({"r0":OBJECT}, "task-slot callback R0=OBJECT"),
+    0x0802E6E0: ({"r0":OBJECT}, "global callback target R0=NDTP object"),
+    0x0802E6EC: ({"r0":OBJECT,"r1":0x200140B0}, "global callback target; R1=global context"),
+    0x08048D08: ({"r0":OBJECT,"r1":0x200140B0}, "global callback target; R1=global context"),
+    0x08048D1E: ({"r0":OBJECT}, "global callback target"),
     0x08034004: ({"r0":OBJECT}, "NDTP builder R0=OBJECT"),
 }
 for start, (initial,label) in seed_functions.items():
