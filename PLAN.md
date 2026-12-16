@@ -1406,3 +1406,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Вспомогательные функции, проверенные по этому пути: `0x0804BC86` работает с global buffers `0x20000AAC/0x200148C0`; `0x0804A07C` выбирает global descriptor в `0x20002C70`; `0x08053810` пишет object+0x661 и global state. Прямой MSG writer не найден.
 - [ ] Command-handler trace обновлён с полным сохранённым parser context (R4=NDTP object, R5=stream, R7=buffer, R8/R9=Flash tables, R11=handler index) и explicit callbacks `0x0804491C`/`0x0804B1FC`; проверить run №227. Это исправляет прежний анализ, который seed-ил только R0 и мог пропустить interior callback entries.
 - Firmware HEX не изменялся.
+
+
+## Исправление CFG call fallthrough в modem-handler trace
+
+- [x] Run №227 / ID `49721116498`, commit `07345f5c876dbf4588e3647a6395f739fc7cf794`, job `153164656122`, завершился успешно. Report: 46 handlers, 7 object stores, 0 MSG hits.
+- [x] При ручной сверке handler index 7 (`0x0804B182`) обнаружено, что run227 trace не дошёл до stores после первого BL: helper `successors()` трактовал BL как безусловный jump и не продолжал caller CFG на return address. Поэтому отсутствие stores +0x5B8/+0x5C0 в run227 нельзя считать доказательством.
+- [x] Исправлено: `successors()` теперь для CS_GRP_CALL возвращает fallthrough PC; callee по-прежнему исследуется отдельным рекурсивным walk. Commit `7cf3766b227fd86961e22dc66d329c03a57cc703`.
+- [ ] Проверить run №228: должны быть найдены branch-specific stores handler `0x0804B182` в object+0x5B8/+0x5C0 и продолжен полный caller CFG после helper calls. Только после этого принимать выводы о 60 handlers.
