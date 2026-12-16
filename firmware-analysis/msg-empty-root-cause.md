@@ -125,3 +125,6 @@ For a device-side proof, the minimal snapshot is: `ic` (`0x20013C96`), `sel` (`0
 The defaults routine `0x08058E98` writes halfword `1` at config offset `+0x1E`, so factory-default `ic=1` at `0x20013C96`. It does not write `+0x1F6`, so factory-default `sel=0`. The `pst/pnum` slots at offsets `+0x300..+0x32F` remain zero/empty in the BSS-backed default configuration.
 
 Therefore, with a genuinely factory-default configuration, a RING event should activate NDTP state1: `ic` is enabled and there are no active nonempty whitelist records to suppress generic RING activation. If the device receives RING but remains at state0, the strongest configuration explanation is a valid persisted configuration containing an active nonempty `pst/pnum` slot whose number does not match the incoming normalized CLIP. That suppresses generic RING activation; the subsequent CLIP match check also fails, leaving state0 and the reserved selector-7 path. Other possibilities are an explicitly disabled `ic=0`, a RING path that is not reached, or a later reset.
+
+
+Command-table cross-check: `pnum%d` is registered at string pointer `0x080606E8` with handler `0x0805020E`; `pst%d` at `0x0806070D` with handler `0x0805028A`; `ic` at `0x080606D3` with handler `0x08041A94`; and `sel` at `0x08060840` with handler wrapper `0x08053154` / setter `0x08053124`.
