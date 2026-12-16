@@ -1771,3 +1771,15 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Descriptor source array `0x20002C70..0x20002C7C` имеет writers `0x08033044/48/4A`, `0x08042738/3C`, `0x0805371E/30/32/40/E6/F2/F6/FA`; direct reads не видны из-за base pointer, загружаемого через descriptor +0x18.
 - [x] Copy array `0x20002C80` читается в `0x08031BFC/0x08031DC0`, пишется в `0x08033010`; `0x20002C88/8C` преимущественно заполняются data pointers для selector/UI descriptor entries. Slot1 `0x20002C84` не имеет constant-proven accesses.
 - [ ] Добавить CFG windows для `0x0802C88C..0x0802C8CC`, `0x08031B80..0x08031C50`, `0x08031D80..0x08031E30`, `0x08033010..0x08033070`; установить, кто читает pending flag и вызывает ли code pointer из copy slot0.
+
+
+### Результаты scheduler CFG run №268 и следующий проход по task table
+
+- [x] Run №268 / ID `49831381692`, commit `b1778e697496eb35be05df2769b44280eaa5f302`, conclusion success; artifact `17015673035`, SHA256 `84272c597556366d0117f6170b4420ea8992b78bcb8c04ce95b614429bebbc84`.
+- [x] Scheduler loop `0x08031860..0x0803191E` проходит 16 task records по stride `0x1C` от base `0x20000354`. Для каждого task читает status byte +5 и counters +4/+6/+7; pending flag `0x20000168` копируется в record+8 по `0x080318C0`.
+- [x] При подходящем event counter scheduler загружает callback pointer из record+0x10 (`0x080318B8`) и вызывает его через `BLX R2` в `0x080318C4`; другой branch загружает record+0x14 в `0x080318D4` и вызывает через `BLX R3` в `0x080318E2`. Это подтверждённый generic task callback dispatch.
+- [x] Второй reader `0x08031A36` проверяет pending flag `0x20000168` на порог >=2 и входит в отдельный task/event path.
+- [x] Обнаружен ещё один reader `0x0802C89E` того же pending flag; его code block не покрывался прежними окнами.
+- [x] `trace_selector_event_globals.py` теперь отслеживает callback/data fields +0x0C/+0x10/+0x14/+0x18 во всех 16 task records; commit `f2eccaf005de4b72cc4b62ea11cc82f19a8b7e6e`.
+- [x] `trace_dispatch_chain.py` расширен окном scheduler tail `0x08031910..0x08031990`; commit `99a690f8e8269f071f72d9c36b3871e1ff7b0568`.
+- [ ] Следующий критерий: определить, какой из task record callback pointers вызывает `0x0802C7D4` или его wrapper; если ни один слот не содержит этого pointer и нет direct call, sentinel30 consumer можно считать statically unreachable на найденных task-dispatch paths.
