@@ -1588,3 +1588,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - Входящий CLIP нормализуется helper `0x080502CC`: пропускаются пробелы/кавычки, при отсутствии leading `+` он добавляется.
 - Config handler `pnum%d` (`0x0805020E`) копирует сохранённое значение через `0x08020C48` (обычный string copy), без такой нормализации.
 - Сравнение в CLIP handler выполняется helper `0x08020CE2` на 15 байтах. Поэтому pnum должен совпадать с нормализованной строкой CLIP, включая leading `+`; номер без `+` в конфиге может не совпасть с тем же номером во входящем CLIP.
+
+
+## Исправление атрибуции STATE/RING handler
+
+- Исправить историческую запись выше: `0x0804B3CC` — это store `NDTP+0x5BA=1` внутри **RING handler `0x0804B374`**, а не внутри STATE handler.
+- STATE handler `0x0804B3D6` обновляет `NDTP+0x5BC`; он не устанавливает `+0x5BA=1`. RING handler устанавливает state1 только при `ic != 0` и при отсутствии активных pst records; при активном whitelist активация выполняется только CLIP handler при совпадении pnum.
+- Следовательно, ранее записанная sentinel chain должна читаться так: RECEIVE callback `0x0804B1FC` может поставить `0x20017A68`; RING handler `0x0804B374` (или CLIP handler `0x08042744`) активирует +0x5BA=1; потенциальный consumer `0x0802C7D4` мог бы выбрать selector30, но его reachability и runtime ordering остаются недоказанными. Не использовать STATE handler как источник +0x5BA.
+- XREF label для `0x20013C96` переименован из «STATE handler activation flag» в точное «ic config enable flag».
