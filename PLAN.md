@@ -1471,3 +1471,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Дополнительно проверена state-machine функция `0x0804D190`, которая тоже использует `0x200160D0` и indirect `MOV PC,R0`.
 - [x] Все decoded literal-pool targets по адресам `0x0804E62C..0x0804E6CC` (включая `0x0804D94C`, `0x0804D934`, `0x0804D908`, `0x0804D8DC`, `0x0804D8C8`, `0x0804D8BC`, `0x0804D890`, `0x0804DCB0`, `0x0804D800`, `0x0804DF5A`, `0x0804D6B8`, `0x0804D692`, `0x0804D5FE`, `0x0804DCCE`, `0x0804D5A2`, `0x0804D9BC`, `0x0804D562`, `0x0804D982`, `0x0804D4AC`, `0x0804D472`, `0x0804DF0E`, `0x0804E5F8`, `0x0804E5D4`, `0x0804DA4C`, `0x0804DA6A`, `0x0804DA0C`) указывают на continuation labels внутри самой state-machine области `0x0804D190..0x0804E626`.
 - [x] В сочетании с ранее проверенными значениями `0x0804E736` и `0x0804E7AE` это подтверждает: `0x200160D0` — coroutine/continuation dispatch pointer для внутренних labels, не внешний callback target. Гипотезу о внешнем MSG writer через этот global pointer закрыть.
+
+
+## Global stream callback callee trace — run №229
+
+- [x] Run №229 / ID `49721969354`, commit `8e7f7c2e76665cc0024e90fb77073cb72b0b2d39`, job `153167442616`, artifact `16964842377`, SHA256 `6f62ca1849d8b682645ad6614042df56b8381c61b8256b411628b19758fe218b`, success.
+- [x] Candidate report включил четыре callback targets global stream context: `0x08048D08`, `0x08048D1E`, `0x0802E6E0`, `0x0802E6EC`, а также helper `0x0802D160`. Их effects совпадают с ручной проверкой: global context/stream buffer/object+0x6D0; MSG +0x5DE не затрагивается.
+- [x] Ветка global stream callback не является источником NDTP MSG.
