@@ -2,7 +2,7 @@
 from pathlib import Path
 from intelhex import IntelHex
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL, CS_GRP_JUMP
-from capstone.arm import ARM_OP_IMM
+from capstone.arm import ARM_OP_IMM, ARM_OP_REG, ARM_OP_MEM, ARM_REG_PC
 ROOT=Path("firmware-analysis")
 HEX=ROOT/"ASN_GD32F450_rev95_2026-11-09.hex"
 OUT=ROOT/"dispatch-chain-trace.md"
