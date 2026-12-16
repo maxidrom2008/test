@@ -108,6 +108,10 @@ jobs:
         run: |
           python firmware-analysis/trace_selector_event_globals.py
           cat firmware-analysis/selector-event-global-xrefs.md
+      - name: Trace NDTP bulk copy and zero-fill calls
+        run: |
+          python firmware-analysis/trace_ndtp_bulk_copy.py
+          cat firmware-analysis/ndtp-bulk-copy-trace.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
@@ -128,6 +132,7 @@ jobs:
             firmware-analysis/event-flag-efd1-trace.md
             firmware-analysis/message-code-global-xrefs.md
             firmware-analysis/selector-event-global-xrefs.md
+            firmware-analysis/ndtp-bulk-copy-trace.md
             firmware-analysis/msg-dispatch-provenance.md
             firmware-analysis/ndtp-msg-object-trace.md
             firmware-analysis/ndtp-object-callers.md
