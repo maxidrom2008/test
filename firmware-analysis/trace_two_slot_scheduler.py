@@ -32,8 +32,17 @@ for lo, hi in runs:
 ins.sort(key=lambda x: x.address)
 
 FUNCTIONS = {
-    0x0802C876: "pending-state callback candidate",
-    0x0802C7D4: "sentinel-30 consumer",
+    0x0802C876: "task slot callback: mode-7 state-3 gate",
+    0x0802C7D4: "task slot callback: selector/state gate",
+    0x0802C8CC: "task slot callback: EFD1/global event handler",
+    0x08031689: "task status-bit-0 callback",
+    0x080316A3: "task status-bit-1 callback",
+    0x08031830: "task scheduler status prepass",
+    0x0803185C: "task scheduler timed dispatch loop",
+    0x0804230E: "mode-byte predicate used by task callback",
+    0x08042426: "NDTP indexed state updater",
+    0x08053124: "sel command numeric setting handler",
+    0x08053154: "sel command wrapper",
     0x08037AB4: "two-slot scheduler dispatcher",
     0x08037940: "two-slot scheduler initializer",
     0x08037A10: "scheduler record callback dispatcher",
@@ -69,6 +78,10 @@ GLOBALS = {
     "selector source": 0x20002C51,
     "RTC pending flag": 0x2001E274,
     "persistent input word": 0x20003196,
+    "sel mode byte (+0x1F6)": 0x20013E6E,
+    "mode byte B": 0x2001409D,
+    "NDTP state (+0x5BA)": 0x20015472,
+    "pending flag": 0x20000168,
     "callback record A base": 0x200002E4,
     "record A callback +0": 0x200002E4,
     "record A context +4": 0x200002E8,
@@ -208,7 +221,24 @@ for label, addr in initial_fields:
     off = addr - descriptor[1]
     value = struct.unpack_from("<I", ram_image, off)[0]
     lines.append(f"- {label} @ 0x{addr:08X}: 0x{value:08X}" + (" (Thumb)" if value & 1 else ""))
-lines.append("- Candidate Thumb pointer 0x0802C877 is not present in these initialized callback fields.")
+
+lines += ["", "## Initial 16-slot task table (base 0x20000354, stride 0x1C)", ""]
+task_base = 0x20000354
+for slot in range(16):
+    addr = task_base + slot * 0x1C
+    off = addr - descriptor[1]
+    u32 = lambda delta: struct.unpack_from("<I", ram_image, off + delta)[0]
+    u16 = lambda delta: struct.unpack_from("<H", ram_image, off + delta)[0]
+    u8 = lambda delta: ram_image[off + delta]
+    lines.append(
+        f"- slot {slot:02d} @ 0x{addr:08X}: status+5=0x{u8(5):02X}; "
+        f"+0C=0x{u32(0x0C):08X}; +10=0x{u32(0x10):08X}; "
+        f"+14=0x{u32(0x14):08X}; +18=0x{u32(0x18):08X}; "
+        f"thresholds(+1C/+1E)=0x{u16(0x1C):04X}/0x{u16(0x1E):04X}"
+    )
+lines.append("- The +1C/+1E halfword reads in the scheduler overlap the next record's +0/+2 because the loop stride is 0x1C; preserve this packed layout when interpreting thresholds.")
+lines.append("- State-3 callback Thumb pointer 0x0802C877 is initialized in slots 0 and 6 at +0x18; sentinel callback 0x0802C7D5 is initialized in the same slots at +0x10.")
+lines.append("- EFD1 callback 0x0802C8CD is initialized in slots 4 and 5 at +0x10; slots 8 and 9 have no initial +0x18 callback and are conditionally populated by the separate config-bit path.")
 lines += ["", "## Direct branch/call references to scheduler and candidate functions", ""]
 refs = []
 for x in ins:
@@ -285,7 +315,11 @@ if not data_refs:
 
 lines += ["", "## Focused disassembly windows", ""]
 windows = [
-    (0x0802C876, 0x0802C8D0, "candidate pending-state callback"),
+    (0x0802C7D4, 0x0802C930, "task callbacks: selector/state and mode-7 paths"),
+    (0x08031688, 0x080316E8, "task status-bit callbacks"),
+    (0x08031830, 0x08031924, "16-slot scheduler status prepass and timed dispatch"),
+    (0x0804230E, 0x08042352, "mode-byte predicate used by task callbacks"),
+    (0x08053124, 0x0805315C, "sel command handler for config byte +0x1F6"),
     (0x0802D5B4, 0x0802D61C, "mode-byte derivation from persistent input"),
     (0x08037940, 0x08037AB4, "secondary scheduler initialization"),
     (0x08037AB4, 0x08037B40, "secondary scheduler callback dispatch"),
