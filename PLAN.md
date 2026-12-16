@@ -1464,3 +1464,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - Отчёт выявляет calls в generic helper `0x08020FEA` с destination object+0x18C (COPS path), что подтверждает способность анализа вычислять фактический destination для bounded copy/set helper.
 - Ограничения: глубина вызовов 5, step/window bounds; mutable-RAM callback pointers, DMA descriptors и произвольные indirect aliases не разрешены. Это не исчерпывающий анализ всех firmware paths и не runtime evidence.
 - Firmware HEX не изменялся. Следующий шаг — дождаться run №229 (расширенный список candidate callees) и №230 (helper CFG для state machine, включая `0x0804E800`, `0x0804B36C`, `0x08043710`), затем расширить поиск на transport/descriptor data path и оставшиеся indirect callbacks.
+
+
+## Полное закрытие global continuation pointer 0x200160D0
+
+- [x] Дополнительно проверена state-machine функция `0x0804D190`, которая тоже использует `0x200160D0` и indirect `MOV PC,R0`.
+- [x] Все decoded literal-pool targets по адресам `0x0804E62C..0x0804E6CC` (включая `0x0804D94C`, `0x0804D934`, `0x0804D908`, `0x0804D8DC`, `0x0804D8C8`, `0x0804D8BC`, `0x0804D890`, `0x0804DCB0`, `0x0804D800`, `0x0804DF5A`, `0x0804D6B8`, `0x0804D692`, `0x0804D5FE`, `0x0804DCCE`, `0x0804D5A2`, `0x0804D9BC`, `0x0804D562`, `0x0804D982`, `0x0804D4AC`, `0x0804D472`, `0x0804DF0E`, `0x0804E5F8`, `0x0804E5D4`, `0x0804DA4C`, `0x0804DA6A`, `0x0804DA0C`) указывают на continuation labels внутри самой state-machine области `0x0804D190..0x0804E626`.
+- [x] В сочетании с ранее проверенными значениями `0x0804E736` и `0x0804E7AE` это подтверждает: `0x200160D0` — coroutine/continuation dispatch pointer для внутренних labels, не внешний callback target. Гипотезу о внешнем MSG writer через этот global pointer закрыть.
