@@ -54,3 +54,8 @@ The body at `0x0804B93E` increments `0x20002C51`, bounds it, then loads a 16-byt
 ## Safety / scope
 
 Static analysis only. No runtime device snapshot is available. The original HEX is unchanged.
+
+
+## NDTP callback table distinction after run №309
+
+The actual NDTP callback registrar is `0x0804E714`, called with R2 table pointers `0x0805E1C0`, `0x0805E260`, and `0x0805E3B4`, and R3 counts 8, 10, and 4. These are 5-word records (stride 0x14); the +0x08 pointer is installed at NDTP object+0x5C0. This is distinct from the ten C624-family 7-word records containing `0x08053225`. The C624 family is not proven to belong to the NDTP object.
