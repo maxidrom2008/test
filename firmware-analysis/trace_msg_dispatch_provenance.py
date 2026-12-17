@@ -68,7 +68,8 @@ targets = {
     0x0804F492: "RTC/status callback gate into MSG routine",
     0x08039DC4: "RTC/NMEA validity predicate",
     0x08039DE0: "RTC/NMEA update predicate",
-    0x08039B7A: "RTC pending-flag writer",
+    0x08039B5C: "RTC/clock-state updater containing pending-flag writer",
+    0x08039B7A: "RTC pending-flag clear",
     0x08039DBE: "RTC pending-flag writer",
     0x08043710: "NDTP task/state handler (scheduler entry provenance)",
 }
@@ -344,6 +345,33 @@ for target in (0x08035A73, 0x0804F493):
         if all((a+j) in mem for j in range(4)) and bytes(mem[a+j] for j in range(4)) == needle:
             hits.append(a)
     lines.append(f"- 0x{target:08X}: " + (", ".join(f"0x{x:08X}" for x in hits) if hits else "no aligned raw Flash occurrence"))
+lines += ["", "## RTC state updater and callsites", ""]
+for lo, hi, label in [
+    (0x08039B5C, 0x08039CD0, "RTC/clock-state updater; includes E274 pending-flag clear and time comparisons"),
+    (0x08039D5C, 0x08039E20, "RTC change detector; includes E274 pending-flag set and mode predicate"),
+    (0x0804F492, 0x0804F50A, "second event gate and state byte 0x20017920"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi: lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+
+lines += ["", "## References to RTC updater entry and state byte", ""]
+for target in (0x08039B5C, 0x08039DEC, 0x0804F492):
+    hits=[]
+    for x in ins:
+        if not x.id or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)): continue
+        for op in x.operands:
+            if op.type == ARM_OP_IMM and (op.imm & ~1) == target: hits.append(x.address)
+    lines.append(f"- 0x{target:08X}: " + (", ".join(f"0x{a:08X}" for a in hits) if hits else "no direct call/jump xref"))
+
+lines += ["", "## Flash data words around second event callback references", ""]
+for base in (0x0805ECB0, 0x0805ECC0, 0x0805ECD0, 0x0805ECE0):
+    lines.append(f"### 0x{base:08X}")
+    for off in range(0, 0x30, 4):
+        v=word(base+off)
+        if v is not None: lines.append(f"- +0x{off:02X}: 0x{v:08X}")
+    lines.append("")
 lines += [
     "",
     "## Interpretation limits and next proof required",
