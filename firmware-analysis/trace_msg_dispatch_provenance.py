@@ -589,5 +589,33 @@ for value in (0x0804186D,0x08043A53,0x080356C5,0x0803554D,0x08035815,0x0803597B,
             hits.append(a)
     lines.append(f"- Raw Flash occurrences of Thumb pointer 0x{value:08X}: " + (", ".join(f"0x{x:08X}" for x in hits) if hits else "none"))
 
+
+
+# Decode the mode-specific task callbacks selected by the two TBBs in
+# 0x08043710; this distinguishes the mode-2 packet builder from other modes.
+lines += ["", "## Mode-specific NDTP task callbacks", ""]
+for lo, hi, label in [
+    (0x08035520, 0x08035620, "mode-0 completion callback"),
+    (0x080356C0, 0x08035760, "mode-0 task callback"),
+    (0x08035810, 0x080358C0, "mode-1 task callback"),
+    (0x080358B8, 0x08035940, "mode-3 task callback"),
+    (0x08035928, 0x08035980, "mode-1 completion callback"),
+    (0x08035970, 0x08035A20, "mode-2 task callback"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+for target in (0x0803554C,0x080356C4,0x08035814,0x080358BE,0x08035930,0x0803597A,0x08034004):
+    hits=[]
+    for x in ins:
+        if not x.id or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)): continue
+        if any(op.type == ARM_OP_IMM and (op.imm & ~1) == target for op in x.operands):
+            hits.append((x.address,x.mnemonic,x.op_str))
+    lines.append(f"### Direct call/jump references to 0x{target:08X}")
+    lines.extend([f"- 0x{a:08X}: {m} {o}" for a,m,o in hits] or ["- No direct call/jump reference found; TBB case dispatch may be the entry."])
+    lines.append("")
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
