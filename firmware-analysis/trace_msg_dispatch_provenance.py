@@ -448,5 +448,41 @@ for target in (0x0804FA44, 0x0804F90E, 0x0804F492, 0x08039DEC):
     lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in hits] or ["- No direct call/jump xref"])
     lines.append("")
 
+
+# Focused follow-up: prove the NMEA parser's receive caller and the RTC
+# detector's enclosing function/callback owner; include mode helper consumers.
+lines += ["", "## NMEA parser reachability and RTC caller ownership (focused follow-up)", ""]
+for lo, hi, label in [
+    (0x08051F00, 0x08052620, "RTC detector caller enclosing code and adjacent function boundaries"),
+    (0x0804F900, 0x0804FC60, "NMEA parser, table lookup, and byte-stream receive helper"),
+    (0x08039F70, 0x0803A000, "TIME mode classification helpers"),
+    (0x08042FA0, 0x08043020, "TIME mode read/clamp consumer"),
+    (0x08045E70, 0x08045EF0, "TIME mode read consumer"),
+    (0x08050620, 0x08050680, "TIME mode passed to formatting/dispatch helper"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+for target in (0x0804F924, 0x0804FA44, 0x08039F84, 0x08039F9E, 0x080525A8):
+    hits = []
+    for x in ins:
+        if not x.id or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)):
+            continue
+        if any(op.type == ARM_OP_IMM and (op.imm & ~1) == target for op in x.operands):
+            hits.append(x.address)
+    lines.append(f"### Direct call/jump xrefs to 0x{target:08X}")
+    lines.append(", ".join(f"0x{a:08X}" for a in hits) if hits else "No direct call/jump xref found; indirect dispatch or data reference remains possible.")
+    lines.append("")
+for value in (0x0804F925, 0x0804FA45):
+    needle = value.to_bytes(4, "little")
+    hits = []
+    for a in addrs:
+        if all((a+j) in mem for j in range(4)) and bytes(mem[a+j] for j in range(4)) == needle:
+            hits.append(a)
+    lines.append(f"- Raw Flash occurrences of Thumb pointer 0x{value:08X}: " +
+                 (", ".join(f"0x{x:08X}" for x in hits) if hits else "none"))
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
