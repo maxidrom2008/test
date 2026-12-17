@@ -64,6 +64,12 @@ targets = {
     0x08053224: "selector-copy callback",
     0x0804A14C: "sets selector 8 and dispatches descriptor 0x0805C7B8",
     0x08043970: "decrement selector and refresh table pointers",
+    0x08035A72: "RTC pending-event gate into MSG routine",
+    0x0804F492: "RTC/status callback gate into MSG routine",
+    0x08039DC4: "RTC/NMEA validity predicate",
+    0x08039DE0: "RTC/NMEA update predicate",
+    0x08039B7A: "RTC pending-flag writer",
+    0x08039DBE: "RTC pending-flag writer",
     0x08043710: "NDTP task/state handler (scheduler entry provenance)",
 }
 refs = {t: [] for t in targets}
@@ -314,6 +320,30 @@ for x in ins:
         lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
 lines.append("")
 
+lines += ["", "## RTC/event source windows feeding MSG routine", ""]
+for lo, hi, label in [
+    (0x0802C8CC, 0x0802C8F4, "optional EFD1 trigger callback and bit-7 gate"),
+    (0x08039B50, 0x08039B90, "RTC pending-flag writer at 0x08039B7A"),
+    (0x08039DA0, 0x08039E10, "RTC pending-flag writer and validity predicates"),
+    (0x08035A60, 0x08035A98, "main-loop RTC pending-event gate"),
+    (0x0804F480, 0x0804F510, "second direct MSG-event entry"),
+    (0x08058730, 0x08058764, "main-loop calls into NDTP and RTC event gates"),
+    (0x0803EF00, 0x0803F080, "event-flag and selector-to-MSG branch"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+
+lines += ["", "## Raw Flash pointers to event entry callbacks", ""]
+for target in (0x08035A73, 0x0804F493):
+    hits = []
+    needle = target.to_bytes(4, "little")
+    for a in addrs:
+        if all((a+j) in mem for j in range(4)) and bytes(mem[a+j] for j in range(4)) == needle:
+            hits.append(a)
+    lines.append(f"- 0x{target:08X}: " + (", ".join(f"0x{x:08X}" for x in hits) if hits else "no aligned raw Flash occurrence"))
 lines += [
     "",
     "## Interpretation limits and next proof required",
