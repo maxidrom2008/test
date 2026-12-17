@@ -2078,3 +2078,21 @@ Workflow запускается при изменениях в `firmware-analysi
 
 - [x] Следующий focused pass добавил окно `0x08045420..0x08045580` (второе использование ring object `0x20000050`), прямые xrefs к DMA setup helpers `0x080444DC/0x080447B8/0x08044430/0x0804441E`, поиск вызовов entry `0x0802D9B0` и raw Thumb pointer `0x0802D9B1`. Commit `bed051f2a843a5b9cf069bca59314762d9f63758`; Actions должен запуститься после текущего run.
 - [ ] Actions run №327 / ID `50090726132` (commit `e657f978f873b7d3523d2ee1fdc0441a10e2f2af`) на момент записи всё ещё `in_progress`; artifact ещё не получен.
+
+
+### Проверка Actions №327–328: reachability DMA setup и фактический RAM buffer (2026-12-17)
+
+- [x] Actions run №327 / ID `50090726132`, commit `e657f978f873b7d3523d2ee1fdc0441a10e2f2af`, completed success; artifact ID `17133944310`, скачан как `/mnt/data/run327.zip`, распакован в `/tmp/run327`.
+- [x] Actions run №328 / ID `50091132001`, commit `bed051f2a843a5b9cf069bca59314762d9f63758`, completed success; artifact ID `17134965687`, скачан как `/mnt/data/run328.zip`, распакован в `/tmp/run328`.
+- [x] **Runtime reachability setup-функции 0x0802D9B0 подтверждена прямыми BL callsites:** `0x0804C31E` в NDTP/task init sequence, а также `0x0804A8C8` и `0x0804A926` в callback-record A initialization/activation path. Следовательно, прежнее ограничение «прямой caller не найден» снято.
+- [x] Дизассемблирование `0x0802D9B0..0x0802DA38`: функция включает clock/config USART0, задаёт периферийный адрес `0x40011004`, DMA1 base `0x40026400`, channel 2; передаёт в DMA config data-buffer pointer из `[0x20000050]` и capacity из `[0x2000005C]`; затем вызывает DMA helper-ы `0x080447B8`, `0x08044430`, `0x0804441E`. Это подтверждает программный setup USART0 RX через DMA1 Channel2 в reachable init path.
+- [x] **Разрешено кажущееся противоречие начального RAM-образа.** Ранее прочитанные слова `080012CB 08001281 00000000 0800DEDC` из `startup-data-decode.md` относятся к отдельному compressed block, а не к основному startup RAM image, используемому в двухслотовом scheduler trace. Основной image задаётся descriptor по `0x08062760`: source `0x080628C0`, destination `0x20000000`, length `0x8B8`, decompressor `0x080201E8`. Независимое локальное воспроизведение LZ-декодера (208 команд, 726 compressed bytes, 2232 output bytes) даёт для ring object:
+  - `0x20000050 + 0x00 = 0x20000F9B` — data-buffer pointer;
+  - `+0x04 = 0` — write index;
+  - `+0x08 = 0` — read index;
+  - `+0x0C = 0x180` — capacity (384 bytes);
+  - `+0x10 = 0` — initial statistic/auxiliary field.
+  Указатель `0x20000F9B` находится в SRAM и совпадает по смыслу с DMA memory destination; odd address допустим для byte transfers. Таким образом, initial data pointer не указывает во Flash: прежнее сомнение возникло из-за чтения другого compressed block.
+- [x] В `0x0804FA44` DMA count register `0x40026444` (DMA1 Channel2 CNT) используется для вычисления write index; полученный byte читается ring helper-ом `0x08047238` и передаётся NMEA parser-у `0x0804F924`. В совокупности статически подтверждена цепочка USART0 RX -> DMA1 CH2 -> SRAM ring buffer `0x20000F9B` (0x180 bytes) -> NMEA parser -> sentence table callbacks.
+- [x] Важно: это статическое подтверждение кода и стартовой конфигурации, не доказательство наличия реального сигнала/валидных NMEA предложений на конкретной плате или фактического callback execution. Исходный HEX не изменён.
+- [ ] Следующий шаг по главной задаче: закрыть путь NMEA callback `0x0804F492` / RTC route в MSG handler `0x0803EBF0`, затем определить точное значение selector `0x20014960` на входе writer `0x0803F04C` и почему guard/предусловия оставляют MSG пустым. Не переключаться на TIME-mode экспериментальные значения без отдельного запроса.
