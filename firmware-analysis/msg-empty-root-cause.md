@@ -306,3 +306,22 @@ No runtime callback firing has been observed; all conclusions remain static firm
 - Проследить builder return pointer и аргументы helper 0x08044E24 через промежуточную очередь/объект до CIPSEND 0x0804E330.
 - Сравнить старую и новую NDTP object initialization, MSG writer, builder and formatter по provenance, а не только по одинаковым displacement.
 - На устройстве снять значения 0x20013E6F, 0x20015496, 0x20014960, 0x20002C51, 0x20015472 до и после события. До такого snapshot не менять bin вслепую.
+## Уточнение полного пакетного прохода (CI run №340)
+
+### Старый MSG layout (2025)
+
+- Предыдущее замечание «в старом HEX нет `+0x5DE`» было верным, но неполным: старый formatter `0x08038B4C` читает byte code по `[r4+0x1E0]`; ещё одно чтение того же displacement — `0x08038D1C`.
+- В старом образе есть candidate byte writer `0x08042250: strb.w r0,[r1,#0x1E0]`; `0x0803AD9C: strd r1,r1,[r0,#0x1E0]` — другая запись, возможно другая структура. Пока не установлен runtime base для `r1` в `0x08042250`, не объявлять его доказанным NDTP MSG writer.
+- Старый formatter использует Flash table `0x080518A4` с 28 записями; это отличается от сломанного RAM-base lookup в 2026. Значит, регрессия formatter в 2026 подтверждена сравнением реализаций.
+
+### Полная связка builder -> send descriptor -> CIPSEND (2026)
+
+- `0x08043710` получает NDTP object в R0; при `bin==2` выполняет `BL 0x08034004` на `0x080437AE`.
+- Builder использует `object+0x1B8` как начало record/output area (`0x0803406A..0x08034076`) и включает MSG byte `[object+0x5DE]` в параметры форматтера (`0x08034032..0x08034038`).
+- В owner/state-machine того же NDTP object `0x0804E300` вычисляет `R1=object+0x1BA` и `STRD R1,R2,[object+0x1A4]`: pointer payload и length помещаются в send descriptor; `0x0804E320` повторно читает length из `[object+0x1A8]`.
+- Затем `0x0804E324..0x0804E330` формирует `AT+CIPSEND=%u,%u` и вызывает modem command dispatcher `0x0804E800`. Следовательно, статическая связь от NDTP record buffer к payload pointer/length CIPSEND descriptor подтверждена; это не только соседство call graph.
+- Ограничение: статический код не доказывает фактическое исполнение ветви, завершение UART передачи, ответ модема или приём сервером. Для этого нужны runtime trace/log.
+
+### Обновлённая оценка
+
+Имеются две независимые причины, способные дать пустой/неверный MSG на сервере: (1) `bin!=2` не даёт записать внутренний MSG и не запускает builder; (2) при ненулевом MSG исходный formatter 2026 обращается к неправильной таблице строк. Первый фактор зависит от сохранённой конфигурации устройства; второй — детерминированный дефект исходного 2026 HEX. Исправленный HEX устраняет только formatter defect, а не режимный gate.
