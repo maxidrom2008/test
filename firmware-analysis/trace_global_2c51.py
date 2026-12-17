@@ -260,6 +260,61 @@ for lo in ctx_starts:
         if lo <= ins.address < hi:
             lines.append(f"- 0x{ins.address:08X}: {ins.mnemonic} {ins.op_str}")
 
+
+# Resolve PC-relative literal loads of the 0x20002C51 address, then follow
+# the loaded address through local MOV/ADD/SUB aliases to actual accesses.
+def read_word(addr):
+    if all(a in mem for a in range(addr, addr + 4)):
+        return sum(mem[addr + i] << (8 * i) for i in range(4))
+    return None
+
+literal_provenance = []
+tracked = {}
+previous_end = None
+for ins in insns:
+    if ins.id == 0:
+        tracked.clear()
+        previous_end = None
+        continue
+    if previous_end is not None and ins.address != previous_end:
+        tracked.clear()
+    previous_end = ins.address + ins.size
+    ops = ins.operands
+    mnemonic = ins.mnemonic.lower()
+    if len(ops) >= 2 and ops[0].type == 1:
+        dst = ops[0].reg
+        if mnemonic == "movw" and ops[1].type == ARM_OP_IMM:
+            tracked[dst] = ops[1].imm & 0xFFFF
+        elif mnemonic == "movt" and ops[1].type == ARM_OP_IMM and dst in tracked:
+            tracked[dst] = ((ops[1].imm & 0xFFFF) << 16) | (tracked[dst] & 0xFFFF)
+        elif mnemonic in ("mov", "movs") and ops[1].type == 1 and ops[1].reg in tracked:
+            tracked[dst] = tracked[ops[1].reg]
+        elif mnemonic.startswith(("add", "sub")) and ops[1].type == 1 and ops[1].reg in tracked and len(ops) >= 3 and ops[2].type == ARM_OP_IMM:
+            delta = ops[2].imm
+            tracked[dst] = (tracked[ops[1].reg] + (delta if mnemonic.startswith("add") else -delta)) & 0xFFFFFFFF
+        elif mnemonic.startswith("ldr") and ops[1].type == ARM_OP_MEM and md.reg_name(ops[1].mem.base).lower() in ("pc", "r15"):
+            literal_addr = ((ins.address + 4) & ~3) + ops[1].mem.disp
+            value = read_word(literal_addr)
+            if value is not None:
+                tracked[dst] = value
+                if value == GLOBAL:
+                    literal_provenance.append((ins.address, literal_addr, value, "LDR literal address"))
+        else:
+            tracked.pop(dst, None)
+    for op in ops:
+        if op.type == ARM_OP_MEM and op.mem.base in tracked:
+            base = tracked[op.mem.base]
+            ea = (base + op.mem.disp) & 0xFFFFFFFF
+            if ea == GLOBAL:
+                kind = "WRITE" if mnemonic.startswith("str") else "READ" if mnemonic.startswith("ldr") else "ACCESS"
+                literal_provenance.append((ins.address, base, ea, kind + ": " + ins.mnemonic + " " + ins.op_str))
+
+lines += ["", "## PC-relative literal provenance for 0x20002C51", ""]
+for at, source, value, desc in literal_provenance:
+    lines.append(f"- 0x{at:08X}: {desc}; source/value 0x{source:08X} -> 0x{value:08X}")
+if not literal_provenance:
+    lines.append("- No PC-relative literal load or downstream access proven by this pass.")
+
 OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
 print(f"Wrote {OUT}; {len(calls)} direct calls; global state refs={len(global_refs)}; raw literals={len(literal_hits)}.")
 print("Global state refs:", "; ".join(f"0x{at:08X}:{kind}:{mnemonic} {opstr}" for at,kind,mnemonic,opstr,reg in global_refs))
