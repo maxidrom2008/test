@@ -22,3 +22,11 @@ The static call graph has not yet established that the buffer produced by `0x080
 ## Diagnostic implication
 
 The modem command implementation is present in the 2026 firmware; the problem is not simply that the build lacks a CIPSEND/CIPOPEN implementation. The next check is the data/queue handoff from the NDTP builder/task to the modem command dispatcher, along with the runtime validity of the pointer array at `0x200000F0`.
+
+## Proven NDTP buffer registration into the CIPSEND send descriptor
+
+- NDTP object base is `0x20014EB8`. Task handler `0x08043710` receives it in R0 and calls builder `0x08034004` in the `bin==2` branch at `0x080437AE`.
+- Builder constructs its output record beginning at `object+0x1B8` (`0x0803406A..0x08034076`) and includes MSG byte `[object+0x5DE]` in the formatter arguments (`0x08034032..0x08034038`).
+- In the same NDTP owner/state-machine, `0x0804E300` computes payload pointer `object+0x1BA`; `0x0804E308` stores that pointer together with R2 length at `object+0x1A4/+0x1A8` using `STRD`.
+- `0x0804E320` reloads the stored length from `[object+0x1A8]`; `0x0804E324..0x0804E330` calls `0x0804E800` with the `AT+CIPSEND=%u,%u` template at `0x08062010`.
+- This establishes a static buffer/length handoff from the NDTP record area to the CIPSEND send descriptor. It does not prove runtime branch execution, UART completion, modem acceptance, or server receipt.
