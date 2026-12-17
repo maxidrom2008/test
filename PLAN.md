@@ -1988,3 +1988,7 @@ Workflow запускается при изменениях в `firmware-analysi
 
 - [ ] Усилен `trace_msg_dispatch_provenance.py`: добавлены direct xrefs и окна вокруг RTC pending writers (`0x08039B7A`, `0x08039DBE`), validity predicates (`0x08039DC4/0x08039DE0`), main-loop gate (`0x08035A72`), второй event entry (`0x0804F492`) и вызовов из main loop (`0x08058750`). Проверить новый отчёт после Actions.
 - [ ] Цель — доказать, при каких RTC/NMEA/NDTP состояниях запускается `0x0803EBF0` и какие selector values реально доходят до `0x0803F04C`; не считать optional EFD1 bit7 gate обязательным для всех MSG writes.
+### RTC event-source ownership follow-up
+
+- [ ] Добавлены окна полного RTC updater `0x08039B5C..0x08039CD0`, change detector `0x08039DEC..`, callsite xrefs и данные около callback pointers `0x0805ECC0/0x0805ECD0`. Проверить после Actions.
+- [ ] Определить, какие реальные callbacks/прерывания вызывают updater и вторую event gate `0x0804F492`; установить семантику `0x20017920` и `config+0x3D6`.
