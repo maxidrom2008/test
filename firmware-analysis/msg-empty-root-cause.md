@@ -1,5 +1,7 @@
 # Причина пустого NDTP MSG — актуальная статическая трассировка (2026-12-16)
 
+**Текущий вывод после CFG-аудита:** если фактическое `bin=1` (заводское значение), единственный MSG writer недостижим и поле остаётся нулевым после инициализации. Предыдущие выводы о whitelist/state0 описывают дополнительные ветви состояния, но не являются универсальной причиной пустого MSG.
+
 ## Адреса и установленный writer
 
 - NDTP object base: `0x20014EB8`.
@@ -13,7 +15,7 @@
 1. Главный цикл `0x08058700` повторяется через ветку `B.W 0x08058700` и в каждом проходе вызывает `0x0803EA34` (`BL 0x0803EA34` в `0x08058742`). Это отдельный state-gate/selector-producer, а не часть MSG writer.
 2. `0x0803EA34` читает NDTP+0x5BA в `0x0803EAFE`. Если state равен 0, проходит через `0x0803EB4C`: вызывает `0x0804A14C`, затем записывает selector 7 в `0x20014960` (`STRB` в `0x0803EB5A`). Если state ненулевой, эта ветка не выставляет selector 7; вместо этого устанавливает NDTP+0x664 и обновляет continuation callback.
 3. В том же main loop после state-gate вызывается `0x08035A72` (`BL` в `0x08058750`). RTC path вызывает `0x0803EBF0` только если `0x08039DC4` подтверждает TIME mode 0 или 3 и pending flag `0x2001E274` установлен. Отдельный NMEA path из `0x0804F4FC` также tail-branches в `0x0803EBF0` при совпадении event source и подходящей маске NMEA.
-4. `0x0803EBF0` — отдельная MSG event routine. Она не читает NDTP+0x5BA непосредственно в своей CFG. Она проверяет event class и selector. При event class 2/3 selector 7 уходит в специальную ветку `0x0803F072`, selector 31 — в отдельную sentinel-ветку. Только selector 1..6 и 8..28 достигают `0x0803F04C`. Проверка `CMP #28` в `0x0803F01A` сама по себе недостаточна: selector 7 исключается раньше.
+4. `0x0803EBF0` — отдельная MSG event routine. Она не читает NDTP+0x5BA непосредственно в своей CFG. Доступ к единственному MSG writer зависит от `bin`: только `bin==2` проходит к `0x0803F04C`; режимы 0/1 и 3 уходят в другие ветви. В режиме 2 значения selector 1..28, включая 7, могут попасть в writer; selector 0 отводится раньше, а 29..255 блокируются сравнением `CMP #28`. В режиме 3 код 7 дополнительно имеет специальную ветку голосовой связи.
 5. Реальный store `0x0803F04C` пишет значение selector в `NDTP+0x5DE = 0x20015496` и увеличивает object+0x658. Внутри самой функции writer нет прямой проверки +0x5BA; состояние влияет на него через предшествующий main-loop state gate, который при state=0 принудительно выставляет служебный selector 7.
 
 **Следствие:** если NDTP+0x5BA остаётся 0, main loop постоянно выбирает selector 7, а последующий MSG event handler направляет selector 7 в специальную ветку, не записывающую MSG. Поэтому для записи нужны одновременно: ненулевое NDTP state, selector из диапазона 1..6 или 8..28 и подходящий RTC/NMEA event. Статический анализ подтверждает эту цепочку; конкретная runtime-последовательность на устройстве требует RAM trace.
@@ -24,7 +26,7 @@
 - Handler `MISSED_CALL` (`0x0804CBA4`) пишет 0 в NDTP+0x5BA в `0x0804CBAA`.
 - Timeout path `0x0804D000` при превышении NDTP+0x178 > 9 сбрасывает +0x5BA в `0x0804D034`; state-machine cleanup также сбрасывает +0x5BA в `0x0804D2C0` и `0x0804D4EA`.
 - RING handler `0x0804B374` проверяет три phone records. Он считает только записи, где `(pst & 0xFE)==2` и pnum string непустая. Если нет ни одной такой записи и config `ic != 0`, он ставит timer и переводит +0x5BA из 0 в 1 (`0x0804B3CC`). Если существует хотя бы одна активная непустая запись, generic RING activation подавляется.
-- CLIP handler (`0x08042744`) активирует +0x5BA=1 только при совпадении входящего нормализованного Caller ID с активным pnum и включённом `ic`. При активной непустой whitelist записи, но несовпадающем номере, CLIP не активирует state, а RING handler подавляет generic activation. Это полностью статически прослеженная конфигурационная причина, по которой +0x5BA остаётся 0 и MSG writer не достигается.
+- CLIP handler (`0x08042744`) активирует +0x5BA=1 только при совпадении входящего нормализованного Caller ID с активным pnum и включённом `ic`. При активной непустой whitelist записи, но несовпадающем номере, CLIP не активирует state, а RING handler подавляет generic activation. Это статически подтверждённая причина, по которой state может остаться 0; однако она не является универсальной причиной пустого MSG и влияет на MSG path только после проверки режима `bin`.
 - Incoming CLIP нормализуется helper `0x080502CC`: добавляется leading `+`, если его не было. Config handler `pnum%d` (`0x0805020E`) копирует сохранённую строку без такой нормализации; сравнение выполняется на 15 байтах. Поэтому pnum должен совпадать с нормализованным CLIP, включая leading `+`.
 - Config key `ic` обрабатывается handler `0x08041A94` и может быть 0..2; startup default — 1. При `ic=0` и CLIP, и generic RING не активируют NDTP state.
 - Пустой pnum при активном pst не совпадает с CLIP, но RING handler не считает такую запись активной для suppression, поскольку сначала проверяет длину pnum. Не трактовать пустой pnum как безусловный блок всех входящих вызовов.
@@ -40,7 +42,7 @@
 
 ## Текущий вывод и границы доказательства
 
-Наиболее конкретная конфигурационная причина — активная непустая whitelist запись `pst%d/pnum%d`, которая не совпадает с входящим нормализованным CLIP: CLIP не выставляет +0x5BA, а RING подавляет generic activation. Тогда +0x5BA остаётся 0, main loop выставляет служебный selector 7, и MSG event handler не выполняет store. Другие подтверждённые способы оставить state нулевым — `ic=0`, modem error response, MISSED_CALL или timeout/state cleanup. Selector 30 остаётся отдельной недоказанной гипотезой, поскольку reachability consumer не установлена.
+Активная непустая whitelist запись `pst%d/pnum%d`, не совпадающая с нормализованным CLIP, может оставить +0x5BA=0; то же возможно при `ic=0`, modem error response, MISSED_CALL или timeout/state cleanup. Это объясняет state0, но не доказывает пустой MSG само по себе: поведение selector7 зависит от `bin`, а writer в любом случае закрыт при `bin!=2`. Selector 30 остаётся отдельной недоказанной гипотезой.
 
 Статика доказывает writer, guards и возможные причинные цепочки, но не показывает фактические RAM/config значения и последовательность событий на конкретном устройстве. Для установления именно runtime-причины нужны текущие значения `ic`, `pst0..2`, `pnum0..2`, входящий CLIP/modem response и NDTP+0x5BA непосредственно перед event routine. Не патчировать HEX, пока не установлено, какая ветка срабатывает на устройстве.
 
@@ -69,7 +71,7 @@
 - Двухслотовый scheduler `0x200001FC` также вызывается main loop; +0x14 callbacks `0x20000210/0x20000238` читаются из dispatcher/peripheral handlers, но прямые writers пока не найдены.
 - Raw hit `0x0802C877` at `0x08062A7E` alone was ambiguous because it lies inside compressed data. Decompressing the actual startup RAM image confirmed the resulting pointer in task slots 0 and 6 at +0x18; callback registration is proven.
 - `0x0802D5B4` получает input-array element 0 `0x20003196` и только для диапазона `0x05DC..0x09C3` записывает mode byte B=7, требуемый callback `0x0802C876` для state-3 path. Upstream source of `0x20003196` не установлен.
-- No HEX changes. The root-cause path for empty MSG still most directly points to NDTP state remaining 0, which forces reserved selector 7; the exact device-side reason needs runtime values and callback registration trace.
+- No HEX changes. Более поздний CFG-аудит показал, что основной общий gate пустого MSG — `bin!=2`; прежняя версия о state0/selector7 является только дополнительной условной веткой, а не универсальной причиной. Для подтверждения на устройстве нужен runtime value `bin`.
 
 
 ## Confirmed task-table state-3 callback and `sel` configuration
@@ -79,7 +81,7 @@ The main RAM image must be decoded from the boot descriptor at `0x08062760`, not
 There are two confirmed state-3 activation conditions in the registered slot callbacks:
 
 1. `0x0802C876` checks mode byte B `0x2001409D == 7`; if true, it branches to `0x08054236`, which sets NDTP `+0x5BA=3` when zero.
-2. `0x0802C7D4` calls predicate `0x0804230E`. If that predicate is false, it reads config byte `0x20013E6E` (= config base `0x20013C78 + 0x1F6`): value 2 activates state 3 through `0x08054236`; value 1 writes selector 7 to `0x20014960`, a reserved path that leaves MSG unpopulated.
+2. `0x0802C7D4` calls predicate `0x0804230E`. If that predicate is false, it reads config byte `0x20013E6E` (= config base `0x20013C78 + 0x1F6`): value 2 activates state 3 through `0x08054236`; value 1 writes selector 7 to `0x20014960`. Whether selector 7 is omitted from MSG depends on `bin` mode (it is special in mode 3, but can be written in mode 2).
 
 The command table identifies the setter as `sel`: handler pointer `0x08053155` (code `0x08053154`), with implementation `0x08053124`. It accepts numeric values 0..3, stores the value at `0x20013E6E`, and persists it. Thus the `sel` setting is a concrete configuration variable to inspect: `sel=1` forces the reserved selector-7 branch under the predicate-false path; `sel=2` activates state 3 under that same path. The other route is mode byte B=7, produced by `0x0802D5B4` for input-array element 0 `0x20003196` in `0x05DC..0x09C3`.
 
@@ -98,7 +100,7 @@ The main loop calls the 16-slot scheduler `0x0803185C` before the state/selector
 - `sel=1`: callback writes selector7 directly.
 - `sel=2`: callback calls `0x08054236`, which sets NDTP state3 if it was zero.
 
-This is the strongest static explanation for an empty MSG: a default or persisted `sel` value of 0/3 leaves activation to CLIP/RING; a stale active whitelist entry that does not match the incoming CLIP suppresses generic RING activation; and `sel=1` explicitly selects the reserved selector-7 path. If the device is intended to operate in the state-3 mode, `sel=2` is the code path that enables it, but do not change persistent configuration until the current value and intended operating mode are confirmed.
+This is a static explanation for how `sel` and whitelist settings affect NDTP state and selector, but it is not the strongest general explanation for empty MSG. The later-discovered `bin` gate is decisive: with `bin=1` (factory default), the only MSG writer is skipped regardless of `sel`, whitelist, or selected message code. Do not change persistent configuration until the actual `bin`/`sel` values and intended operating mode are confirmed.
 
 The mode-B=7 callback path at `0x0802C876` is registered, but its classifier runs before config restore and sees the zeroed input element at boot; it is not the normal default activation route unless that input is later written and the classifier is called again.
 
@@ -124,7 +126,7 @@ For a device-side proof, the minimal snapshot is: `ic` (`0x20013C96`), `sel` (`0
 
 The defaults routine `0x08058E98` writes halfword `1` at config offset `+0x1E`, so factory-default `ic=1` at `0x20013C96`. It does not write `+0x1F6`, so factory-default `sel=0`. The `pst/pnum` slots at offsets `+0x300..+0x32F` remain zero/empty in the BSS-backed default configuration.
 
-Therefore, with a genuinely factory-default configuration, a RING event should activate NDTP state1: `ic` is enabled and there are no active nonempty whitelist records to suppress generic RING activation. If the device receives RING but remains at state0, the strongest configuration explanation is a valid persisted configuration containing an active nonempty `pst/pnum` slot whose number does not match the incoming normalized CLIP. That suppresses generic RING activation; the subsequent CLIP match check also fails, leaving state0 and the reserved selector-7 path. Other possibilities are an explicitly disabled `ic=0`, a RING path that is not reached, or a later reset.
+Therefore, with factory-default `ic=1` and empty whitelist records, a RING event should activate NDTP state1. A persisted active nonempty `pst/pnum` slot with a nonmatching CLIP can suppress generic activation and leave state0. This is relevant to state diagnostics, but it does not override the `bin` gate: if `bin=1`, MSG remains zero even when RING/CLIP successfully activates state1.
 
 
 Command-table cross-check: `pnum%d` is registered at string pointer `0x080606E8` with handler `0x0805020E`; `pst%d` at `0x0806070D` with handler `0x0805028A`; `ic` at `0x080606D3` with handler `0x08041A94`; and `sel` at `0x08060840` with handler wrapper `0x08053154` / setter `0x08053124`.
@@ -244,7 +246,7 @@ No runtime callback firing has been observed; all conclusions remain static firm
 - `0x20002C51` is the current menu/message selection byte. `0x08053224` copies it to `0x20014960` and dispatches a UI refresh descriptor. The family `0x0805C624..0x0805C720` contains ten 7-word records with this callback pointer and selection-step callbacks (`0x0804B93E`, `0x0804B976`, `0x0804B9AE`, `0x0804B9E6`, `0x0804BA1E`) or table-refresh callbacks (`0x08043970` etc.). This is strong evidence that the callback belongs to the message-selection UI family, but the exact runtime owner/dispatch path for the callback remains to be proven.
 - The selector table updater at `0x08043970` uses `0x20002C51-1` as an index into `0x0805C144`, reads the two message-text pointers, and stores them into `0x20002C88/+4`. The selection-step callbacks increment within message-code groups 1..7, 8..12, 13..19, 20..23, and 24..28.
 - Factory defaults set config byte `config+0x40C` (`0x20014084`) to 10 at `0x08058F00`. The UI path at `0x0804A4F8..0x0804A524` reads this field, clamps it to 1..10, adds one, writes `0x20002C51`, then dispatches descriptor `0x0805BE04`. This proves a persisted UI selection can seed the current selector byte, but it does not yet prove that this UI callback runs before each RTC/NMEA MSG event.
-- Consequence: selector 0 represents no selected message and is diverted before the writer. Selector 7 is mode-dependent: it can be written in `bin=2`, but takes a special voice-call path in `bin=3`. The NMEA and RTC event-entry functions do not assign the selector, so a valid selection must already have been copied into `0x20014960` by another UI/configuration path before the event handler runs. A runtime RAM snapshot is still required to identify the actual value on the device.
+- Consequence: selector 0 represents no selected message and is diverted before the writer. Selector 7 is mode-dependent: it can be written in `bin=2`, but takes a special voice-call path in `bin=3`. The NMEA and RTC event-entry functions do not assign the selector, so a selection must already have been copied into `0x20014960` by another UI/configuration path before the event handler runs. A runtime RAM snapshot is still required to identify the actual value on the device.
 
 
 ## Critical finding: `bin` mode gates the only MSG writer
