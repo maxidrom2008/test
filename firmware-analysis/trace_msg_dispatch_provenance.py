@@ -492,6 +492,7 @@ for lo, hi, label in [
     (0x08052350, 0x080525C0, "complete RTC/event wrapper containing detector call"),
     (0x0804A7C0, 0x0804A8B0, "NMEA receive initialization caller"),
     (0x0804A500, 0x0804A5A0, "NMEA setup caller candidate"),
+    (0x080586D0, 0x08058750, "main-loop callsite of NMEA setup thunk"),
 ]:
     lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
     for x in ins:
@@ -510,7 +511,7 @@ for target in (0x08052350, 0x0804A7EC, 0x08047238, 0x080525A8):
 
 
 # Follow-up: identify the producer/owner of the ring buffer consumed by NMEA.
-# The setup call at 0x0804A80C passes 0x20001850 as its input-buffer object.
+# The setup call at 0x0804A80C passes 0x20000050 as its input-buffer object.
 lines += ["", "## NMEA ring-buffer ownership and setup thunk", ""]
 for lo, hi, label in [
     (0x0802D980, 0x0802DA90, "setup thunk and neighboring initialization code"),
@@ -521,7 +522,7 @@ for lo, hi, label in [
         if lo <= x.address < hi:
             lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
     lines.append("")
-for target in (0x0802D99C, 0x0802D9AC, 0x20001850):
+for target in (0x0802D99C, 0x0802D9AC, 0x20000050):
     hits=[]
     for x in ins:
         if not x.id: continue
@@ -541,15 +542,15 @@ for i,x in enumerate(ins):
         for y in ins[i+1:min(i+8,len(ins))]:
             if y.mnemonic.lower()=="movt" and y.operands and y.operands[0].type==1 and y.operands[0].reg==rd:
                 high=next((o.imm & 0xFFFF for o in y.operands[1:] if o.type==ARM_OP_IMM),None)
-                if high is not None and ((high<<16)|low)==0x20001850:
+                if high is not None and ((high<<16)|low)==0x20000050:
                     buffer_hits.append((x.address,"MOVW/MOVT"))
                 break
     if x.mnemonic.lower().startswith("ldr") and len(x.operands)>=2 and x.operands[1].type==ARM_OP_MEM and x.reg_name(x.operands[1].mem.base)=="pc":
         lit=((x.address+4)&~3)+x.operands[1].mem.disp
         val=word(lit)
-        if val is not None and (val & ~1)==0x20001850:
+        if val is not None and (val & ~1)==0x20000050:
             buffer_hits.append((x.address,f"LDR literal @0x{lit:08X}"))
-lines.append("### Explicit materializations of ring-buffer base 0x20001850")
+lines.append("### Explicit materializations of ring-buffer object base 0x20000050")
 lines.extend([f"- 0x{a:08X}: {kind}" for a,kind in sorted(set(buffer_hits))] or ["- No direct MOVW/MOVT or PC-relative literal materialization found."])
 lines.append("")
 
