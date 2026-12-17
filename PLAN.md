@@ -2005,3 +2005,6 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] NMEA candidate records: `0x0805ECC0` maps `G*RMC` to callback `0x0804F492`, state `0x2001DF58`, companion `0x0804F7E3`; `0x0805ECD0` maps `G*GSA` to same callback, state `0x20014EA8`, companion `0x0804F779`.
 - [ ] Find the NMEA table consumer/registration routine; confirm whether both candidate records are live on device. Determine why `0x20017920` does not reach low bits 3 or is reset by clock checks.
 - [ ] Establish actual selector `0x20014960` at entry to `0x0803F04C`; event routing alone does not prove message code is valid.
+### NMEA table-consumer search
+
+- [ ] Добавлен поиск ADR, PC-relative LDR literal и MOVW/MOVT конструирования адресов в диапазоне `0x0805ECA0..0x0805ED20` в `trace_msg_dispatch_provenance.py`. По результату Actions установить код, который читает NMEA records, и доказать регистрацию `0x0804F492`.
