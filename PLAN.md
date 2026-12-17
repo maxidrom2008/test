@@ -1930,3 +1930,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `pst%d` command-table entry: string pointer `0x0806070D`, handler Thumb pointer `0x0805028B` (code `0x0805028A`).
 - [x] `ic` command-table entry: string pointer `0x080606D3`, handler Thumb pointer `0x08041A95` (code `0x08041A94`).
 - [x] `sel` command-table entry: string pointer `0x08060840`, handler Thumb pointer `0x08053155` (code `0x08053124` via wrapper `0x08053154`).
+
+### Продолжение трассировки selector source и отчётов XREF (2026-12-17)
+
+- [x] Перед продолжением перечитаны актуальные PLAN.md и msg-empty-root-cause.md; последние Actions runs №302–306 (IDs 49896642837, 49896927272, 49897062965, 49897417884, 49897537287) завершились success. Run №306 использует commit aa76a6069cf0888f278609bdb27e55a76f62e8de; artifact ID 17046387193, SHA-256 10796df8e891f4d9b2adbeba5c4509174b94ed9aaa3fbc6af0f2223cf1956b8a.
+- [x] Перепроверен код генератора global-20002c51-trace.md: предыдущий проход отслеживал MOVW/MOVT, но не разрешал PC-relative LDR literal как источник адреса 0x20002C51. Добавлен отдельный консервативный проход для PC-relative literal loads и последующих локальных MOV/ADD/SUB aliases, чтобы находить обращения, которые старый XREF мог пропустить.
+- [x] В trace_selector_event_globals.py исправлена запись отчёта: ранее "\\n" в Python-литерале формировал буквальные символы backslash+n вместо переносов строк. Теперь отчёт будет сохраняться с нормальными строками.
+- [ ] Дождаться Actions run после этих изменений и проверить generated selector/global reports. До получения нового отчёта не делать выводов о полном списке writers 0x20002C51.
+- [ ] Следующий аналитический вопрос после XREF: восстановить, кто заполняет таблицу/массив, читаемый dispatcher 0x08032FD0, и связать каждую запись с фактическим callback owner. Проверить, какая из этих веток устанавливает selector source 0x20002C51 перед копированием в 0x20014960.
+- [x] HEX не изменён; патчи ограничены Python analysis scripts. Runtime trace устройства по-прежнему отсутствует.
