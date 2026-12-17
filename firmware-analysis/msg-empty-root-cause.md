@@ -165,3 +165,20 @@ The ten `0x08053225` words in `0x0805C624..0x0805C720` are not the NDTP callback
 Additional event-gate finding: callback `0x0802C8CC` checks bit 7 of config byte `0x20013C8D` (config base+0x15) before setting event flag `0x2001EFD1`. Factory defaults at `0x08058EBC` set this byte to `1`, so bit7 is clear in defaults. The XREF scan found only that default writer; other code reads the byte. This likely gates the special EFD1 event, but it is not yet proven to be a universal prerequisite for the normal MSG write path. The MSG writer still requires the event handler path and selector <=28.
 
 Next: trace both direct entries into `0x0803EBF0` (`0x08035A8E` and `0x0804F4FC`), the event source that makes them run, and the selector/event state reaching `0x0803F018..0x0803F04C`. Keep the EFD1 bit7 gate separate from the normal MSG condition until CFG proves their relationship.
+
+## RTC/NMEA event gate detail (Actions №315, 2026-12-17)
+
+Two independent direct entries into the MSG/state handler `0x0803EBF0` are confirmed:
+- Main-loop entry: `0x08058750` calls `0x08035A72`; that function calls validity predicate `0x08039DC4`. Predicate reads config byte `0x2001404E` (config base `0x20013C78` + `0x3D6`): returns 1 when value is 0 or 3, otherwise 0. If predicate returns 0, `0x08035A72` checks pending byte `0x2001E274`; when nonzero it clears the byte and branches to `0x0803EBF0`.
+- Second entry: `0x0804F4FC` branches to `0x0803EBF0` only after `0x0804F492` passes `0x08039DC4` (must return 1), `0x08039DE0` (must return 0), updates a mask/state byte at `0x20017920`, and sees low three bits equal 3 before advancing the state byte and entering the handler.
+
+`0x2001E274` pending-byte writers found by constant-base scan:
+- `0x08039DBE`: sets byte to 1 only when a stored RTC/time value at `[r5]` differs from the prior value at `[r5+4]` (it also updates `[r5+4]`).
+- `0x08039B7A`: clears the byte and halfword at `0x2001E272` when the config mode byte at `0x2001404E` is 0 or 3; it is part of the RTC/clock-state updater beginning `0x08039B5C`.
+- `0x08035A88`: main-loop consumer clears the pending byte immediately before entering the MSG handler.
+
+Thus the periodic route to MSG is conditional on both a non-0/non-3 RTC mode and a pending time-change flag. This is now a concrete independent reason why MSG can remain empty even if NDTP state has been activated: no pending RTC event means the main-loop route does not enter `0x0803EBF0`. The second route has its own mask/state conditions and is not proven to be always active.
+
+Still unknown: which runtime callback or interrupt invokes the RTC updater/change detector; exact semantic meaning of config+0x3D6 and mask byte `0x20017920`; whether the second callback route runs on the target device; and which selector value is present when `0x0803F04C` executes. Raw Flash occurrences of Thumb pointer `0x0804F493` at `0x0805ECC0` and `0x0805ECD0` suggest callback-table references but do not by themselves prove runtime dispatch.
+
+Run №315 completed successfully. Run №316 contains the next extended RTC updater/callback xref pass and was still in progress at the time of this update. HEX unchanged.
