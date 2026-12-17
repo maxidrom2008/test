@@ -1998,3 +1998,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Proved pending byte writer `0x08039DBE` sets it when a time/RTC value changes; `0x08039B7A` clears it in mode 0/3.
 - [x] Proved second route `0x0804F492 -> 0x0803EBF0` has validity and mask/state checks using `0x20017920`; raw Thumb references `0x0804F493` at `0x0805ECC0/0x0805ECD0` are candidate registrations, not yet proven live.
 - [ ] Run №316: identify callsites/owner for RTC updater `0x08039B5C`, the second event callback `0x0804F492`, and config byte `0x2001404E` semantics. Then tie event path to selector at `0x20014960` at MSG write time.
+### TIME mode and NMEA event-mask findings
+
+- [x] `0x2001404E` is the TIME-mode config byte; setter `0x0805464C` accepts 0..7, persists it, and selects `0x08039B0E` vs `0x08039B5C` using predicate `0x08039DC4`.
+- [x] Predicate `0x08039DC4` is true exactly for TIME mode 0 or 3. Therefore mode0/3 uses alternate NMEA mask route; modes1/2/4..7 use RTC pending-flag route.
+- [x] NMEA candidate records: `0x0805ECC0` maps `G*RMC` to callback `0x0804F492`, state `0x2001DF58`, companion `0x0804F7E3`; `0x0805ECD0` maps `G*GSA` to same callback, state `0x20014EA8`, companion `0x0804F779`.
+- [ ] Find the NMEA table consumer/registration routine; confirm whether both candidate records are live on device. Determine why `0x20017920` does not reach low bits 3 or is reset by clock checks.
+- [ ] Establish actual selector `0x20014960` at entry to `0x0803F04C`; event routing alone does not prove message code is valid.
