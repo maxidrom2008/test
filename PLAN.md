@@ -1970,3 +1970,16 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Для известного объекта `0x200148B4` доказан другой callback: `0x0804FD5C` в поле +0x5C.
 - [ ] Найти owner десяти records через косвенные вызовы `0x08057A2E` и `0x08057C36` и вычисляемые ссылки на записи.
 - [ ] Дождаться run №309/310/311 и проверить generated reports. Runtime-путь `0x08053224` в MSG builder ещё не доказан.
+
+
+### Run №309: targeted NDTP CFG and callback-table provenance
+
+- [x] Run №309 completed success (ID `49978066962`, artifact `17082475060`).
+- [x] Targeted CFG proves NDTP object base at callsite `0x0804E2F0`: R4=R0=`0x20014EB8`; the former `0x2001F128` inference is explicitly discarded as an unreachable linear-scan false positive.
+- [x] MSG read/write identity reconfirmed: builder `0x08034004` reads +0x5DE; writer `0x0803F04C` writes +0x5DE, effective address `0x20015496`.
+- [x] Actual NDTP callback registrar `0x0804E714` and tables `0x0805E1C0`, `0x0805E260`, `0x0805E3B4` identified; 5-word/0x14 stride; +0x08 is installed at object+0x5C0.
+- [x] Confirmed callback candidate `0x0804AF72` writes a display string to object+0x5CA, not MSG.
+- [x] Separated C624-family `0x08053225` records from the actual NDTP callback tables; no proof they are on the NDTP path.
+- [x] Found special EFD1 gate: `0x0802C8CC` tests bit7 of `0x20013C8D`; factory default `0x08058EBC` writes value 1 (bit7 clear). Do not yet infer this gate blocks every normal MSG write.
+- [ ] Trace runtime-reachable event entries `0x08035A8E` and `0x0804F4FC` into `0x0803EBF0`, and determine when selector <=28 reaches writer `0x0803F04C`.
+- [ ] Check Actions №310–312 for updated callback-record xrefs and report syntax. HEX unchanged.
