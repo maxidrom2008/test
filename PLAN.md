@@ -1939,3 +1939,15 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Дождаться Actions run после этих изменений и проверить generated selector/global reports. До получения нового отчёта не делать выводов о полном списке writers 0x20002C51.
 - [ ] Следующий аналитический вопрос после XREF: восстановить, кто заполняет таблицу/массив, читаемый dispatcher 0x08032FD0, и связать каждую запись с фактическим callback owner. Проверить, какая из этих веток устанавливает selector source 0x20002C51 перед копированием в 0x20014960.
 - [x] HEX не изменён; патчи ограничены Python analysis scripts. Runtime trace устройства по-прежнему отсутствует.
+
+
+### Проверка Actions №307/308 и selector-source trace (2026-12-17)
+
+- [x] Run №307 (commit `b9221c4a1ee689f799691c060fe0234dee5f645c`) completed success; artifact ID `17076809766`.
+- [x] Run №308 (commit `0a6577c80751d78c12bc6731df064c1503de94b6`) completed success; artifact ID `17078921507`.
+- [x] Проверен generated selector-event-global-xrefs.md: реальное форматирование строк исправлено; семь writer и шесть reader для `0x20014960` подтверждены.
+- [x] Найдены явные пути к `0x20002C51`: increment/decrement handlers `0x080326A0` и `0x080326E2` изменяют значение, зеркалируют его в config `0x20014084`, сохраняют конфигурацию и выставляют pending byte `0x20000168=0x17`.
+- [x] Семейство `0x08043970..` обновляет descriptor из Flash table `0x0805C144` в RAM `0x20002C88`; thunk `0x08053224` копирует `0x20002C51` в NDTP selector `0x20014960` и вызывает dispatcher `0x08032FD0`.
+- [ ] Не считать весь PC-literal alias список доказанными writers: проход линейный и может переносить регистровую provenance через границы функций. Явные MOVW/MOVT windows надёжнее.
+- [ ] Установить владельцев/callers для handlers `0x080326A0/0x080326E2`, descriptor callbacks `0x08043970..` и десяти raw pointer entries `0x08053225` в `0x0805C624..0x0805C720`; затем доказать runtime path в thunk.
+- [x] Обновлён msg-empty-root-cause.md с этими выводами и ограничениями. HEX не менялся; runtime trace отсутствует.
