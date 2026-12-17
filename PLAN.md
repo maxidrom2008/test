@@ -2030,3 +2030,15 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] В `trace_msg_dispatch_provenance.py` добавлены focused windows для `0x08051F00..0x08052620`, NMEA parser/receiver, TIME-mode helper consumers и raw Thumb-pointer scan для parser/receiver. Commit `922e8a5b79694baeb7ab558819c2ec4918611689`; Actions должен автоматически запустить новый анализ.
 - [ ] Следующий шаг: получить run после commit `922e8a5b79694baeb7ab558819c2ec4918611689`; по новым окнам установить enclosing function и owner для callsite `0x080525A8`, найти caller/indirect registration для `0x0804F924` и выяснить, проходит ли он через DMA/UART receive dispatcher. Затем проследить callback `0x0804F492` до selector value в MSG writer.
 - [x] Firmware HEX не изменён. Все выводы — статические; фактическое выполнение callback и значения RAM на устройстве не наблюдались.
+
+
+### Проверка Actions №324: фактический NMEA byte-parser path (2026-12-17)
+
+- [x] Run №324 / ID `50082386421`, commit `922e8a5b79694baeb7ab558819c2ec4918611689`, completed success; artifact ID `17128473424`, SHA-256 `c528b733b908a06d5df24d41b1c98855efd4acbf2310bfbea4b94f68e9ff0ecb`.
+- [x] Подтверждена реальная программная связь NMEA receive helper -> byte parser: setup function `0x0804A7EC` вызывает `0x0804FA44` по адресу `0x0804A80C`; внутри `0x0804FA44` цикл получает байт через helper `0x08047238` (call `0x0804FA6E` и повторный call `0x0804FB5A`), затем передаёт байт в `0x0804F924` (`0x0804FAB6`). Прямой caller parser — именно этот receive helper; ранее неизвестный parser->table callback dispatch также подтверждён.
+- [x] В `0x0804F924` после CR парсер завершает строку, считает checksum через `0x08020B48`, сравнивает с сохранённой checksum; при совпадении сравнивает sentence identifier с таблицей записей по 16 байт и вызывает callback из поля +0x08 через `BLX R2` (`0x0804FA2C`), затем optional callback +0x0C через `BLX R3` (`0x0804FA3E`).
+- [x] Таблица из 9 записей задаётся startup/setup кодом `0x0804A83E..0x0804A850`: base `0x0805ECB4`, count 9, object `0x2001789C`. В ней подтверждены записи с callback `0x0804F493` и строками RMC/GSA. Сам факт реального приёма валидного предложения и вызова callback на конкретном устройстве статически не гарантируется.
+- [x] Run №324 artifact подтверждает, что generated fixed HEX — отдельный файл; исходный HEX сохранён, patch validation отмечает отсутствие изменений исходных байтов вне отдельной копии. Для текущей задачи исходный firmware не редактировался.
+- [ ] Новый commit `09f9dca4901b7478dc9a4e36877c40dcf46cd386` добавляет полный код wrapper-а `0x08052350..0x080525C0` и прямые xrefs к нему, NMEA setup `0x0804A7EC` и receive helper `0x08047238`. Дождаться Actions и установить владельца RTC/event wrapper-а, вызывающего detector `0x08039DEC` по адресу `0x080525A8`.
+- [ ] После owner tracing проверить callback `0x0804F492` -> MSG event handler -> selector snapshot/selector guard в writer `0x0803F04C`; установить точное условие, почему события не дают непустой MSG.
+- [x] HEX оригинал не изменён. Все выводы статические; фактический UART/DMA трафик и callback execution на устройстве не наблюдались.
