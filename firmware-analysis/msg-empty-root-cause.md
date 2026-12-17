@@ -225,3 +225,13 @@ Run №316 completed successfully. HEX unchanged.
 - No separate direct caller of the RTC change detector `0x08039DEC` was found beyond `0x08039CC8` and `0x080525A8`; the periodic source or indirect dispatch that sets `0x2001E274` remains unresolved.
 
 Static proof is now sufficient to say the NMEA callback table is installed into the global object by initialization code. It is not sufficient to say that the callback has fired on the target device, that both candidate sentences are currently arriving, or that a particular TIME mode is selected at runtime. HEX remains unchanged.
+
+
+## NMEA byte-stream parser identification (run №321 artifact audit, 2026-12-17)
+
+- Function `0x0804F924` is a byte-stream parser operating on an object passed in R0 and an input byte in R1. It reads parser state at object+`0x60`, uses the buffer beginning at object+`8`, and has explicit branches for byte values `0x24` ('$`), `0x2A` ('*'), `0x0D` (CR), and `0x0A` (LF).
+- On the CR path it terminates the accumulated buffer, calls checksum helper `0x08020B48`, and compares the result with the stored checksum at object+`0x5C`. The match path updates counters and begins preparing a set of parser outputs; subsequent dispatch logic is still being traced.
+- This identifies a concrete NMEA sentence parser adjacent to the table initializer `0x0804F90E`, but does not yet prove that `0x0804F924` is called by the live UART/GNSS receive path, nor identify the exact indirect callback invocation.
+- Additional RTC detector callsite `0x080525A8` remains to be attributed to its containing function and caller chain. New focused CI trace is queued as Actions run №322.
+
+No runtime callback firing has been observed; all conclusions remain static firmware analysis. Original HEX unchanged.
