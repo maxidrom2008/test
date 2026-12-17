@@ -104,6 +104,17 @@ for x in ins:
         if op.type == ARM_OP_MEM and op.mem.base in tracked:
             ea = (tracked[op.mem.base] + op.mem.disp) & 0xFFFFFFFF
             if 0x0805C624 <= ea < 0x0805C740: lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}; table access EA=0x{ea:08X}")
+lines += ["", "## Indirect-call owner windows", ""]
+for callsite in (0x08057A2E, 0x08057C36):
+    idx = next((i for i, x in enumerate(ins) if x.address == callsite), None)
+    if idx is None: continue
+    prior = [x for x in ins[max(0, idx-80):idx] if x.mnemonic.lower().startswith(("push", "stmdb"))]
+    start = prior[-1].address if prior else ins[max(0, idx-24)].address
+    lines.append(f"### Indirect call 0x{callsite:08X}; candidate function start 0x{start:08X}")
+    for x in ins:
+        if start <= x.address <= callsite + 0x24:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
 lines += ["","## Focused call-dispatch window",""]
 for lo,hi in [(0x080531B0,0x08053244),(0x0805C624,0x0805C740)]:
  lines.append(f"### 0x{lo:08X}..0x{hi:08X}")
