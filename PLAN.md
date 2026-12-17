@@ -2003,11 +2003,11 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] `0x2001404E` is the TIME-mode config byte; setter `0x0805464C` accepts 0..7, persists it, and selects `0x08039B0E` vs `0x08039B5C` using predicate `0x08039DC4`.
 - [x] Predicate `0x08039DC4` is true exactly for TIME mode 0 or 3. Therefore mode0/3 uses alternate NMEA mask route; modes1/2/4..7 use RTC pending-flag route.
 - [x] NMEA candidate records: `0x0805ECC0` maps `G*RMC` to callback `0x0804F492`, state `0x2001DF58`, companion `0x0804F7E3`; `0x0805ECD0` maps `G*GSA` to same callback, state `0x20014EA8`, companion `0x0804F779`.
-- [ ] Find the NMEA table consumer/registration routine; confirm whether both candidate records are live on device. Determine why `0x20017920` does not reach low bits 3 or is reset by clock checks.
+- [x] Find the NMEA table registration routine: `0x0804A850` passes table `0x0805ECB4` and count 9 to `0x0804F90E`, which stores them in global object `0x2001789C` after clearing its 0x7C-byte entry area. Runtime callback firing and mask progression still need device evidence.
 - [ ] Establish actual selector `0x20014960` at entry to `0x0803F04C`; event routing alone does not prove message code is valid.
 ### NMEA table-consumer search
 
-- [ ] Добавлен поиск ADR, PC-relative LDR literal и MOVW/MOVT конструирования адресов в диапазоне `0x0805ECA0..0x0805ED20` в `trace_msg_dispatch_provenance.py`. По результату Actions установить код, который читает NMEA records, и доказать регистрацию `0x0804F492`.
+- [x] Поиск установил статическую регистрацию NMEA table: startup path `0x0804A83E..0x0804A850` передаёт `0x0805ECB4`/9 в initializer `0x0804F90E`; запись в объект `0x2001789C` подтверждена disassembly. Проверить runtime-вызовы callback и mask `0x20017920` на устройстве.
 
 ## RTC updater call-site provenance (run №316)
 - [x] Scan direct call/jump references to `0x08039B5C`, `0x08039DBE`, and `0x08039B7A`.
