@@ -2054,3 +2054,6 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Следующий шаг: проследить, кто создаёт/заполняет ring-buffer object, передаваемый в `0x0804FA44` (включая поля +0/+4/+8/+0xC/+0x10 и callback/producer registration), и установить, кто вызывает `0x0802D99C`. Отдельно разобрать caller context `0x080454C8` и объект `r6`/callback pointer `[r6+0x14]` в `0x08052350`.
 - [ ] После этого вернуться к первопричине пустого MSG: отследить успешный вызов NMEA callback `0x0804F492` до selector `0x20014960` и guard writer-а `0x0803F04C`; проверить также RTC route `0x08035A72`. Пока подтверждены только статические условия и маршруты, не фактические runtime значения.
 - [x] Исходный HEX не изменён. Actions success подтверждает только выполнение статических скриптов; на физическом устройстве NMEA bytes, callback execution и MSG field не наблюдались.
+
+- [x] Follow-up скрипт `firmware-analysis/trace_msg_dispatch_provenance.py` расширен поиском MOVW/MOVT и PC-relative literal materializations базы кольцевого буфера `0x20001850`, прямых ссылок на thunk `0x0802D99C/0x0802D9AC`, а также окнами кода около setup и NMEA receive helper. Commit `0795e51086a97774ba6e88b1f15ece5549fda2fe`.
+- [x] Actions run №326 / ID `50086684458` создан на этом commit; на момент записи статус `queued`. Artifact ещё не существует; результаты анализа не получены.
