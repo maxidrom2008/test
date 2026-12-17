@@ -651,5 +651,50 @@ for target in (0x0805C5F8,0x0805C5DC,0x0805C614,0x0805C630,0x0805C320,0x0805C3E4
     lines.extend([f"- 0x{a:08X} + 0x{b:08X}" for a,b in hits] or ["- No adjacent MOVW/MOVT construction found."])
     lines.append("")
 
+
+# Cross-version check: inspect the 2025 image for the same bin-mode byte and
+# MSG field offsets. This determines whether the default/mode gate is new.
+old_hex = ROOT / "ASN_GD32F450_rev95_2025-07-14.hex"
+if old_hex.exists():
+    old_ih = IntelHex(str(old_hex))
+    old_mem = {a: old_ih[a] for a in old_ih.addresses()}
+    old_addrs = sorted(a for a in old_mem if 0x08000000 <= a < 0x09000000)
+    old_runs=[]
+    if old_addrs:
+        st=pr=old_addrs[0]
+        for a in old_addrs[1:]:
+            if a != pr+1:
+                if pr-st >= 8: old_runs.append((st,pr+1))
+                st=a
+            pr=a
+        if pr-st >= 8: old_runs.append((st,pr+1))
+    old_ins=[]
+    for st,en in old_runs:
+        old_ins.extend(md.disasm(bytes(old_mem[a] for a in range(st,en)),st))
+    old_ins.sort(key=lambda x:x.address)
+    lines += ["", "## 2025-vs-2026 bin/MSG field comparison", "",
+              f"- 2025 firmware: {old_hex.name}; decoded Thumb instructions: {len(old_ins):,}.",
+              "- Search is by structure offsets, not assumed function addresses; missing hits do not prove the old firmware lacks the field.", ""]
+    for disp,label in ((0x1F7,"candidate bin-mode byte (+0x1F7)"),(0x5DE,"candidate MSG byte (+0x5DE)")):
+        hits=[]
+        for i,x in enumerate(old_ins):
+            if x.mnemonic.lower() not in ("strb","strb.w","ldrb","ldrb.w"): continue
+            if any(op.type==ARM_OP_MEM and op.mem.disp==disp for op in x.operands):
+                hits.append(i)
+        lines.append(f"### 2025 accesses to {label}")
+        if not hits: lines.append("- No direct offset hit found.")
+        for i in hits:
+            for x in old_ins[max(0,i-5):min(len(old_ins),i+4)]:
+                lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+            lines.append("")
+    bin_strings=[]
+    for a in old_addrs:
+        if bytes(old_mem.get(a+j,0) for j in range(4))==bytes((0x62,0x69,0x6e,0)):
+            bin_strings.append(a)
+    lines.append("### 2025 bin command-name strings")
+    lines.extend([f"- 0x{a:08X}" for a in bin_strings] or ["- No exact bin-NUL string found."])
+else:
+    lines += ["", "## 2025-vs-2026 bin/MSG field comparison", "", f"- Old image not present at {old_hex}.", ""]
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
