@@ -696,5 +696,20 @@ if old_hex.exists():
 else:
     lines += ["", "## 2025-vs-2026 bin/MSG field comparison", "", f"- Old image not present at {old_hex}.", ""]
 
+
+# Show full code windows around every old-image store to config+0x1F7.
+if old_hex.exists():
+    lines += ["", "## 2025 writes to bin config byte (+0x1F7)", ""]
+    stores=[]
+    for i,x in enumerate(old_ins):
+        if x.mnemonic.lower() not in ("strb","strb.w"): continue
+        if any(op.type==ARM_OP_MEM and op.mem.disp==0x1F7 for op in x.operands):
+            stores.append(i)
+    for i in stores:
+        lines.append(f"### Store at 0x{old_ins[i].address:08X}")
+        for x in old_ins[max(0,i-18):min(len(old_ins),i+8)]:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+        lines.append("")
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
