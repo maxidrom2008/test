@@ -264,3 +264,11 @@ No runtime callback firing has been observed; all conclusions remain static firm
 - NDTP object constructor path: `0x0802DA4E..0x0802DA5E` passes R1=`0x20014EB8` into `0x0804CBB0`; that constructor retains the object pointer in R5 and calls `0x0804AF90` at `0x0804CCA0` with R0=R5.
 - `0x0804AF90` sets R1=`0x679` and calls `0x08020F0A`. The helper begins with `mov.w r2,#0` and is the firmware's zero-fill routine. Thus the constructor clears `0x679` bytes beginning at `0x20014EB8`; MSG at `0x20014EB8+0x5DE = 0x20015496` is inside this cleared range and starts as zero.
 - The independent writer scan in run №329 found only one decoded store to this field: `0x0803F04C`. No computed-address store to `0x20015496` was found in the seeded interprocedural scan. Combined with the `bin==2` gate, this means `bin=1` leaves the initialized MSG byte at zero.
+
+
+## Связь selector-copy callback с пользовательским меню
+
+- Root menu callback `0x0804A4C8` (Thumb pointer `0x0804A4C9` хранится в descriptor `0x0805C3F4`) передаёт descriptor `0x0805C748` в dispatcher `0x08032FD0`. Его list `0x0805C864` содержит русские пункты, в том числе «Сообщения диспетчеру» (позиция 3, zero-based); `0x0805C748+0x08` указывает на submenu descriptor `0x0805C3E4`.
+- В связанной descriptor family `0x0805C614..0x0805C720` parent pointers на `+0x08` ведут к message-menu nodes `0x0805C320`, `0x0805C33C`, `0x0805C358`, `0x0805C374`, `0x0805C390`, `0x0805C3E4`. В этих 10 records на `+0x10` повторяется callback `0x08053225` (entry `0x08053224`), а на `+0x14` находятся increment/decrement callbacks, ограничивающие выбор диапазонами 1..7, 8..12, 13..19, 20..23 и 24..28. List pointers на `+0x18` указывают на соответствующие menu text arrays.
+- Это связывает `0x08053224` не с произвольной Flash-таблицей, а с пользовательским меню «Сообщения диспетчеру». Callback копирует выбранный `0x20002C51` в рабочий selector `0x20014960` и обновляет menu descriptor. Точная точка generic UI BLX-вызова пока не установлена, поэтому не утверждать, что callback исполняется автоматически при каждом RTC/NMEA event.
+- Практический смысл при `bin=2`: выбранный код сообщения должен быть передан из меню в `0x20014960` до event-handler. RTC/NMEA callback сами selector не устанавливают. Если меню не выбрало сообщение либо selection не перенесён, selector 0 будет отсечён до MSG writer.
