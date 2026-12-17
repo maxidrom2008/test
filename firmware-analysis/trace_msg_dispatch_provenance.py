@@ -617,5 +617,39 @@ for target in (0x0803554C,0x080356C4,0x08035814,0x080358BE,0x08035930,0x0803597A
     lines.extend([f"- 0x{a:08X}: {m} {o}" for a,m,o in hits] or ["- No direct call/jump reference found; TBB case dispatch may be the entry."])
     lines.append("")
 
+
+
+# Trace the two generic indirect-call sites that may own the 0x0805C624
+# callback records, and find code-side materialization of menu-tree roots.
+lines += ["", "## Generic menu/callback dispatch owner candidates", ""]
+for lo, hi, label in [
+    (0x080579D8, 0x08057A80, "indirect callback site 0x08057A2E"),
+    (0x08057B90, 0x08057CA0, "indirect callback site 0x08057C36"),
+    (0x0804BB20, 0x0804BB90, "menu selection increment/refresh callback"),
+    (0x08043B48, 0x08043BC0, "menu selection decrement/refresh callback"),
+    (0x08053220, 0x08053260, "selector-copy callback and descriptor dispatch"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+for target in (0x0805C5F8,0x0805C5DC,0x0805C614,0x0805C630,0x0805C320,0x0805C3E4,0x0805C624):
+    hits=[]
+    for i,x in enumerate(ins):
+        if x.mnemonic.lower()!="movw" or len(x.operands)<2 or x.operands[0].type!=1: continue
+        rd=x.operands[0].reg
+        low=next((o.imm & 0xFFFF for o in x.operands[1:] if o.type==ARM_OP_IMM),None)
+        if low is None: continue
+        for y in ins[i+1:min(i+8,len(ins))]:
+            if y.mnemonic.lower()=="movt" and y.operands and y.operands[0].type==1 and y.operands[0].reg==rd:
+                high=next((o.imm & 0xFFFF for o in y.operands[1:] if o.type==ARM_OP_IMM),None)
+                if high is not None and ((high<<16)|low)==target:
+                    hits.append((x.address,y.address))
+                break
+    lines.append(f"### MOVW/MOVT constructions of 0x{target:08X}")
+    lines.extend([f"- 0x{a:08X} + 0x{b:08X}" for a,b in hits] or ["- No adjacent MOVW/MOVT construction found."])
+    lines.append("")
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
