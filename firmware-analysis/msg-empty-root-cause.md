@@ -197,3 +197,13 @@ The two raw occurrences of Thumb pointer `0x0804F493` are in adjacent 16-byte Fl
 These are strong NMEA callback-table candidates, because the records carry NMEA sentence keys and `0x0804F492` consumes an argument 1 or 2 to OR mask bits 1 or 2 into `0x20017920`. However, the table consumer/registration code has not yet been identified; raw records alone do not prove both callbacks are installed at runtime. Also, do not rename `0x20017920` as a generic GGA/RMC mask: the two keys seen in these records are specifically `G*RMC` and `G*GSA`.
 
 Root-cause implication: for TIME mode 0/3, if either required NMEA callback event is missing, or the mask is cleared by the additional state/clock checks, the alternate route will not enter the MSG handler. For TIME modes outside 0/3, the RTC pending flag route must fire. Thus the active TIME mode and availability of its corresponding event source are now central diagnostics. Still unknown: current device TIME mode, actual NMEA sentence reception/callback installation, and selector value at MSG write time.
+
+## RTC updater call-site provenance (run №316)
+
+The extended decoded call/jump-reference scan found exactly two direct call sites for the RTC/clock updater entry `0x08039B5C`:
+- `0x0804C30A`, inside the NDTP/task initialization sequence at `0x0804C2F2..0x0804C322`. The surrounding sequence calls `0x08042C94`, `0x0804BC40`, then the RTC updater, followed by `0x0803F840` and other subsystem initializers. This proves that the updater is directly invoked during this initialization path; it does not by itself prove periodic re-entry.
+- `0x08054682`, in the TIME-mode configuration setter `0x0805464C`. The setter stores and persists config+0x3D6, calls predicate `0x08039DC4`, and selects `0x08039B0E` for modes 0/3 or `0x08039B5C` for all other accepted modes.
+
+The scan found no direct immediate call/jump references to the pending-flag writer `0x08039DBE` or clear helper `0x08039B7A`; their execution may be internal control flow or indirect dispatch. The RTC updater is therefore proven to run on the initialization/configuration paths above, but a recurring runtime callback/interrupt source for the change detector remains unproven. Do not infer periodic scheduling from the two direct callers.
+
+Run №316 completed successfully. HEX unchanged.
