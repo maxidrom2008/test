@@ -64,6 +64,46 @@ for x in ins:
    lines.append(f"- immediate @0x{x.address:08X}: {x.mnemonic} {x.op_str}")
   if op.type==ARM_OP_MEM and op.mem.base in regs and 0x0805C624<=regs[op.mem.base]<0x0805C740:
    lines.append(f"- table-based access @0x{x.address:08X}: base=0x{regs[op.mem.base]:08X}; {x.mnemonic} {x.op_str}")
+# Stronger table ownership pass: raw Flash pointer words plus PC-relative
+# literal and ADR/MOVW/MOVT address materialization.
+record_bases = [0x0805C624 + i * 0x1C for i in range(10)]
+lines += ["", "## Record-table address references", ""]
+for base in record_bases:
+    refs = []
+    needle = base.to_bytes(4, "little")
+    for a in addrs:
+        if all(z in mem for z in range(a, a + 4)):
+            if bytes(mem[a + j] for j in range(4)) == needle:
+                refs.append(a)
+    lines.append(f"- Pointer to record 0x{base:08X}: " +
+                 (", ".join(f"0x{x:08X}" for x in refs) if refs else "no aligned Flash pointer word"))
+lines += ["", "## PC-relative / computed references into record family", ""]
+tracked = {}
+prev_end = None
+for x in ins:
+    if x.id == 0:
+        tracked.clear(); prev_end = None; continue
+    if prev_end is not None and x.address != prev_end: tracked.clear()
+    prev_end = x.address + x.size
+    ops = x.operands; m = x.mnemonic.lower()
+    if len(ops) >= 2 and ops[0].type == ARM_OP_REG:
+        rd = ops[0].reg; val = None
+        if m == "movw" and ops[1].type == ARM_OP_IMM: val = ops[1].imm & 0xFFFF
+        elif m == "movt" and ops[1].type == ARM_OP_IMM and rd in tracked: val = ((ops[1].imm & 0xFFFF) << 16) | (tracked[rd] & 0xFFFF)
+        elif m in ("mov", "movs") and ops[1].type == ARM_OP_REG: val = tracked.get(ops[1].reg)
+        elif m.startswith("adr") and ops[1].type == ARM_OP_IMM: val = ops[1].imm & 0xFFFFFFFF
+        elif m.startswith("ldr") and ops[1].type == ARM_OP_MEM and md.reg_name(ops[1].mem.base).lower() in ("pc", "r15"):
+            la = ((x.address + 4) & ~3) + ops[1].mem.disp; val = rd32(la)
+        elif m.startswith(("add", "sub")) and len(ops) >= 3 and ops[1].type == ARM_OP_REG and ops[2].type == ARM_OP_IMM and ops[1].reg in tracked:
+            delta = ops[2].imm; val = (tracked[ops[1].reg] + (delta if m.startswith("add") else -delta)) & 0xFFFFFFFF
+        if val is not None:
+            tracked[rd] = val
+            if 0x0805C624 <= (val & ~3) < 0x0805C740: lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}; computed address 0x{val:08X}")
+        elif m.startswith(("ldr", "eor", "orr", "bic", "mov", "movs")): tracked.pop(rd, None)
+    for op in ops:
+        if op.type == ARM_OP_MEM and op.mem.base in tracked:
+            ea = (tracked[op.mem.base] + op.mem.disp) & 0xFFFFFFFF
+            if 0x0805C624 <= ea < 0x0805C740: lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}; table access EA=0x{ea:08X}")
 lines += ["","## Focused call-dispatch window",""]
 for lo,hi in [(0x080531B0,0x08053244),(0x0805C624,0x0805C740)]:
  lines.append(f"### 0x{lo:08X}..0x{hi:08X}")
