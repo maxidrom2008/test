@@ -2019,3 +2019,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Identify parser body at `0x0804F924`: consumes byte stream, tracks parser state at object+0x60, handles '$', '*', CR/LF and validates checksum against object+0x5C.
 - [ ] Establish direct/indirect receive-path reachability of `0x0804F924` and trace the successful-checksum path to table lookup and callback BLX.
 - [ ] Attribute additional RTC detector callsite `0x080525A8` to its containing function and caller chain; focused run №322 is queued.
+
+
+### Продолжение трассировки NMEA parser / RTC detector (2026-12-17)
+
+- [x] Actions run №322 / ID `50080170322` и №323 / ID `50080314085` завершились success; artifacts `17128412680` и `17128834427` скачаны и проверены. Оба отчёта воспроизводят предыдущие MSG/RTC/NMEA факты; HEX не менялся.
+- [x] Разобран полный успешный путь NMEA parser `0x0804F924`: после CR и успешной checksum-проверки он разбирает поля строки в локальные указатели, сравнивает первый токен с девятью записями таблицы `[object]`, при совпадении вызывает callback из записи `+0x08` через `BLX R2` в `0x0804FA2C`, затем optional companion callback из `+0x0C` через `BLX R3` в `0x0804FA3E`. Это подтверждает table-driven callback dispatch после checksum, но ещё не подтверждает, кто и когда вызывает byte-parser `0x0804F924` на реальном UART/DMA receive path.
+- [x] Startup NMEA table object `0x2001789C` инициализируется таблицей `0x0805ECB4`, count 9; строки таблицы содержат callback `0x0804F493` и связанные RMC/GSA состояния. Callback gate проверяет TIME mode 0/3, update-validity flag и NMEA mask `0x20017920`, затем при нужной маске входит в MSG event handler.
+- [x] RTC detector `0x08039DEC` имеет два прямых caller-а: `0x08039CC8` из RTC updater и `0x080525A8`. Контекст второго callsite показывает подготовку timestamp из локальной структуры, запись state byte `0x2001E272`, вызов detector, затем чтение callback pointer из `[r6+0x14]` и его косвенный вызов. Владелец объекта `r6` и верхний caller chain ещё не установлены; не считать этот callback доказанным источником периодического RTC event.
+- [x] В `trace_msg_dispatch_provenance.py` добавлены focused windows для `0x08051F00..0x08052620`, NMEA parser/receiver, TIME-mode helper consumers и raw Thumb-pointer scan для parser/receiver. Commit `922e8a5b79694baeb7ab558819c2ec4918611689`; Actions должен автоматически запустить новый анализ.
+- [ ] Следующий шаг: получить run после commit `922e8a5b79694baeb7ab558819c2ec4918611689`; по новым окнам установить enclosing function и owner для callsite `0x080525A8`, найти caller/indirect registration для `0x0804F924` и выяснить, проходит ли он через DMA/UART receive dispatcher. Затем проследить callback `0x0804F492` до selector value в MSG writer.
+- [x] Firmware HEX не изменён. Все выводы — статические; фактическое выполнение callback и значения RAM на устройстве не наблюдались.
