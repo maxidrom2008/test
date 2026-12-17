@@ -17,7 +17,7 @@ Function `0x0804E800` contains the debug text `TX: ` and calls lower-level helpe
 
 The NDTP task handler at `0x08043710` calls the builder `0x08034004` at `0x080437AE`. The builder calls NAVSCR formatter `0x08033EF8` at `0x08034194`. The task handler also calls helper `0x08044E24` at `0x080437DC`.
 
-The static call graph has not yet established that the buffer produced by `0x08034004` is the same buffer later passed to the CIPSEND command path. The missing link is likely a queue/socket-buffer state transition between the NDTP task and the modem command dispatcher. It must be traced before claiming that the formatted message reaches the modem.
+The NDTP owner/state-machine now provides a static pointer/length handoff: after the task handler returns, `0x0804E2FC` reads the prepared record length from `[object+0x1B8]`, `0x0804E300` forms the payload pointer `object+0x1BA`, and `0x0804E308` stores pointer/length at `object+0x1A4/+0x1A8`. `0x0804E320..0x0804E330` reloads the length and issues `AT+CIPSEND`. This proves registration of the NDTP record in the send descriptor and CIPSEND command setup; it does not yet prove the later modem-prompt handler dereferences `object+0x1A4` and clocks those bytes out over UART.
 
 ## Diagnostic implication
 
@@ -30,3 +30,7 @@ The modem command implementation is present in the 2026 firmware; the problem is
 - In the same NDTP owner/state-machine, `0x0804E300` computes payload pointer `object+0x1BA`; `0x0804E308` stores that pointer together with R2 length at `object+0x1A4/+0x1A8` using `STRD`.
 - `0x0804E320` reloads the stored length from `[object+0x1A8]`; `0x0804E324..0x0804E330` calls `0x0804E800` with the `AT+CIPSEND=%u,%u` template at `0x08062010`.
 - This establishes a static buffer/length handoff from the NDTP record area to the CIPSEND send descriptor. It does not prove runtime branch execution, UART completion, modem acceptance, or server receipt.
+
+## Remaining transport boundary
+
+The full Thumb scan finds writes to the send descriptor at `0x0804D370` and `0x0804E308`, and a later read of its length at `0x0804E320`. It does not yet identify a decoded direct load of the payload pointer field `object+0x1A4`; the pointer may be consumed through an indirect callback or a generic socket/DMA routine. Therefore the exact payload-byte UART transmission and server receipt remain unproven. The one-pass audit report inventories all decoded references to `+0x1A4/+0x1A8/+0x1AC`, modem-command call sites and protocol strings.

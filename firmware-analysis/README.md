@@ -44,6 +44,7 @@
 - [Проверка Intel HEX и карта отличий](hex-diff-report.md)
 - [Путь NAVSCR/NDTP 2026](call-path-2026.md)
 - [Путь CIPSEND/CIPOPEN](modem-send-path.md)
+- [Единый end-to-end аудит MSG/bin/NDTP/modem](end-to-end-audit.md)
 
 ## Ограничения
 
