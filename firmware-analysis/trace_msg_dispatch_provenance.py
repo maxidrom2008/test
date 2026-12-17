@@ -406,5 +406,47 @@ lines += [
     "- The selector update path and the code-7 write are statically consistent, but object identity with the NDTP builder's R5 object and runtime ordering are not established.",
     "- Direct caller found: 0x0804E2F0 executes MOV R0,R4 then BL 0x08043710. Next: use the extended caller context to establish where R4 originates (function argument vs derived object), then trace the provenance of that structure pointer and compare with 0x2001DF58.",
 ]
+
+# Follow-up: NMEA table object and the additional RTC detector caller.
+lines += ["", "## NMEA table object / parser-dispatch follow-up", ""]
+for lo, hi, label in [
+    (0x0804A7EC, 0x0804A8A0, "NMEA object initialization and startup continuation"),
+    (0x0804F900, 0x0804FA80, "NMEA table initializer and adjacent parser dispatch helpers"),
+    (0x0804FA80, 0x0804FC00, "NMEA parser/dispatcher continuation"),
+    (0x08052570, 0x080525D0, "additional RTC change-detector caller context"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+# Find explicit construction of the NMEA object address and list nearby instructions.
+for i, x in enumerate(ins):
+    if x.mnemonic.lower() != "movw" or not x.operands or x.operands[0].type != 1:
+        continue
+    rd = x.operands[0].reg
+    low = next((o.imm & 0xFFFF for o in x.operands[1:] if o.type == ARM_OP_IMM), None)
+    if low is None:
+        continue
+    for y in ins[i+1:min(i+8, len(ins))]:
+        if y.mnemonic.lower() == "movt" and y.operands and y.operands[0].type == 1 and y.operands[0].reg == rd:
+            high = next((o.imm & 0xFFFF for o in y.operands[1:] if o.type == ARM_OP_IMM), None)
+            if high is not None and ((high << 16) | low) == 0x2001789C:
+                lines.append(f"### NMEA object address materialized at 0x{x.address:08X}")
+                for z in ins[max(0, i-4):min(len(ins), i+14)]:
+                    lines.append(f"- 0x{z.address:08X}: {z.mnemonic} {z.op_str}")
+            break
+lines += ["", "## Direct callsites of NMEA setup/dispatch helpers", ""]
+for target in (0x0804FA44, 0x0804F90E, 0x0804F492, 0x08039DEC):
+    hits = []
+    for x in ins:
+        if not x.id or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)):
+            continue
+        if any(op.type == ARM_OP_IMM and (op.imm & ~1) == target for op in x.operands):
+            hits.append(x)
+    lines.append(f"### 0x{target:08X}")
+    lines.extend([f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}" for x in hits] or ["- No direct call/jump xref"])
+    lines.append("")
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
