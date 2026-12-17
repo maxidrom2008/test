@@ -148,3 +148,20 @@ Interpretation: `0x20002C51` is not proven to be an autonomous modem-event selec
 Important limitation: the PC-literal/alias pass in `global-20002c51-trace.md` is a linear heuristic and can carry register provenance across function boundaries. Treat its broad access list as candidates, not as a verified list of all writers. The explicit MOVW/MOVT instruction windows above are stronger evidence. No runtime execution or RAM snapshot is available, so this does not establish the last selector value before the MSG builder reads `[NDTP+0x5DE]`.
 
 Next proof required: identify the owners/callers of `0x080326A0`, `0x080326E2`, the `0x08043970` descriptor callbacks, and the ten `0x08053225` pointer records; then trace the live path into `0x08053224` and the event handler. HEX remains unchanged by these analysis runs.
+
+
+## NDTP object and callback provenance update (Actions №309, 2026-12-17)
+
+Run №309 completed successfully (run ID `49978066962`, artifact `17082475060`). The targeted CFG report now proves the object argument at the NDTP task call:
+- `0x0802DA5E` passes R1=`0x20014EB8` into `0x0804CBB0`;
+- `0x0804CBB0` preserves that pointer in R5 and passes it through `0x0804D0CE` to `0x0804D190`;
+- CFG path to `0x0804E2F0` preserves R4=`0x20014EB8`; `0x0804E2EE` moves R4 to R0 and calls `0x08043710`.
+This replaces the earlier heuristic/false-positive object-base inferences. `0x08034004` reads MSG from object+0x5DE=`0x20015496`, and `0x0803F04C` is the only direct decoded store to that field.
+
+The actual NDTP callback registrar is `0x0804E714`, called from `0x0804CD48`, `0x0804CE02`, and `0x0804CE78`. It receives the object pointer in R1, a callback table in R2, and entry count in R3; table records have 20-byte stride. It installs the selected record's +0x08 callback into NDTP object+0x5C0=`0x20015478`. Tables include `0x0805E1C0` (8 entries), `0x0805E260` (10 entries), and `0x0805E3B4` (4 entries). One installed callback candidate is `0x0804AF72`; its body copies a 20-byte constant string into object+0x5CA and returns 1. This is a display/format callback, not the MSG writer.
+
+The ten `0x08053225` words in `0x0805C624..0x0805C720` are not the NDTP callback tables consumed by `0x0804E714`. The latter's confirmed tables are at `0x0805E1C0/0x0805E260/0x0805E3B4`. Also, `0x08032FD0` expects descriptor fields +0x14 (call target) and +0x18 (pointer list), which do not match the C624-family record layout. The known global object `0x200148B4` separately installs callback `0x0804FD5C`, not `0x08053224`.
+
+Additional event-gate finding: callback `0x0802C8CC` checks bit 7 of config byte `0x20013C8D` (config base+0x15) before setting event flag `0x2001EFD1`. Factory defaults at `0x08058EBC` set this byte to `1`, so bit7 is clear in defaults. The XREF scan found only that default writer; other code reads the byte. This likely gates the special EFD1 event, but it is not yet proven to be a universal prerequisite for the normal MSG write path. The MSG writer still requires the event handler path and selector <=28.
+
+Next: trace both direct entries into `0x0803EBF0` (`0x08035A8E` and `0x0804F4FC`), the event source that makes them run, and the selector/event state reaching `0x0803F018..0x0803F04C`. Keep the EFD1 bit7 gate separate from the normal MSG condition until CFG proves their relationship.
