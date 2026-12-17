@@ -1983,3 +1983,8 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Found special EFD1 gate: `0x0802C8CC` tests bit7 of `0x20013C8D`; factory default `0x08058EBC` writes value 1 (bit7 clear). Do not yet infer this gate blocks every normal MSG write.
 - [ ] Trace runtime-reachable event entries `0x08035A8E` and `0x0804F4FC` into `0x0803EBF0`, and determine when selector <=28 reaches writer `0x0803F04C`.
 - [ ] Check Actions №310–312 for updated callback-record xrefs and report syntax. HEX unchanged.
+
+### MSG event-source CFG follow-up
+
+- [ ] Усилен `trace_msg_dispatch_provenance.py`: добавлены direct xrefs и окна вокруг RTC pending writers (`0x08039B7A`, `0x08039DBE`), validity predicates (`0x08039DC4/0x08039DE0`), main-loop gate (`0x08035A72`), второй event entry (`0x0804F492`) и вызовов из main loop (`0x08058750`). Проверить новый отчёт после Actions.
+- [ ] Цель — доказать, при каких RTC/NMEA/NDTP состояниях запускается `0x0803EBF0` и какие selector values реально доходят до `0x0803F04C`; не считать optional EFD1 bit7 gate обязательным для всех MSG writes.
