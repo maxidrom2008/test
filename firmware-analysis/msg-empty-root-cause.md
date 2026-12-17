@@ -182,3 +182,18 @@ Thus the periodic route to MSG is conditional on both a non-0/non-3 RTC mode and
 Still unknown: which runtime callback or interrupt invokes the RTC updater/change detector; exact semantic meaning of config+0x3D6 and mask byte `0x20017920`; whether the second callback route runs on the target device; and which selector value is present when `0x0803F04C` executes. Raw Flash occurrences of Thumb pointer `0x0804F493` at `0x0805ECC0` and `0x0805ECD0` suggest callback-table references but do not by themselves prove runtime dispatch.
 
 Run №315 completed successfully. Run №316 contains the next extended RTC updater/callback xref pass and was still in progress at the time of this update. HEX unchanged.
+## TIME-mode split and NMEA callback evidence (run №315 artifact re-audit)
+
+Config byte `TIME mode` is `0x2001404E` (`config+0x3D6`). The mode setter at `0x0805464C` accepts only values with high five bits clear (`TST value,#0xF8`), stores the value, persists offset `0x3D6`, then calls `0x08039DC4` and chooses `0x08039B0E` or `0x08039B5C` according to the mode predicate. Predicate `0x08039DC4` returns true exactly for mode 0 or mode 3.
+
+This establishes two disjoint MSG-event regimes:
+- TIME mode 0 or 3: main-loop RTC route `0x08035A72` is gated off by `0x08039DC4`; the alternate NMEA callback route can enter `0x0803EBF0` after both mask bits (1 and 2) are present in `0x20017920`, `0x08039DE0` returns zero, and the remaining state/clock comparisons pass.
+- TIME mode 1, 2, or 4..7: main-loop route is enabled by the predicate returning zero, but still requires pending byte `0x2001E274` to be set. `0x08039DBE` is the identified setter when a stored RTC/time value changes; `0x08039B7A` clears the pending flag for modes 0/3.
+
+The two raw occurrences of Thumb pointer `0x0804F493` are in adjacent 16-byte Flash records:
+- `0x0805ECC0`: callback `0x0804F492`, sentence key `G*RMC` at `0x08060D7E`, state pointer `0x2001DF58`, companion handler pointer `0x0804F7E3`.
+- `0x0805ECD0`: callback `0x0804F492`, sentence key `G*GSA` at `0x08060D78`, state pointer `0x20014EA8`, companion handler pointer `0x0804F779`.
+
+These are strong NMEA callback-table candidates, because the records carry NMEA sentence keys and `0x0804F492` consumes an argument 1 or 2 to OR mask bits 1 or 2 into `0x20017920`. However, the table consumer/registration code has not yet been identified; raw records alone do not prove both callbacks are installed at runtime. Also, do not rename `0x20017920` as a generic GGA/RMC mask: the two keys seen in these records are specifically `G*RMC` and `G*GSA`.
+
+Root-cause implication: for TIME mode 0/3, if either required NMEA callback event is missing, or the mask is cleared by the additional state/clock checks, the alternate route will not enter the MSG handler. For TIME modes outside 0/3, the RTC pending flag route must fire. Thus the active TIME mode and availability of its corresponding event source are now central diagnostics. Still unknown: current device TIME mode, actual NMEA sentence reception/callback installation, and selector value at MSG write time.
