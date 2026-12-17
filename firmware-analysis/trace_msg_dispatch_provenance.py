@@ -508,5 +508,50 @@ for target in (0x08052350, 0x0804A7EC, 0x08047238, 0x080525A8):
     lines.append(", ".join(f"0x{a:08X}" for a in hits) if hits else "No direct call/jump xref found.")
     lines.append("")
 
+
+# Follow-up: identify the producer/owner of the ring buffer consumed by NMEA.
+# The setup call at 0x0804A80C passes 0x20001850 as its input-buffer object.
+lines += ["", "## NMEA ring-buffer ownership and setup thunk", ""]
+for lo, hi, label in [
+    (0x0802D980, 0x0802DA90, "setup thunk and neighboring initialization code"),
+    (0x0804FA30, 0x0804FB80, "NMEA receive helper and ring-buffer reads"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+for target in (0x0802D99C, 0x0802D9AC, 0x20001850):
+    hits=[]
+    for x in ins:
+        if not x.id: continue
+        if x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP):
+            if any(op.type == ARM_OP_IMM and (op.imm & ~1) == target for op in x.operands):
+                hits.append((x.address, x.mnemonic, x.op_str))
+    lines.append(f"### Direct call/jump references to 0x{target:08X}")
+    lines.extend([f"- 0x{a:08X}: {m} {o}" for a,m,o in hits] or ["- No direct call/jump reference found."])
+    lines.append("")
+# Materialize RAM object addresses with MOVW/MOVT and PC-relative literals.
+buffer_hits=[]
+for i,x in enumerate(ins):
+    if x.mnemonic.lower() == "movw" and x.operands and x.operands[0].type == 1:
+        rd=x.operands[0].reg
+        low=next((o.imm & 0xFFFF for o in x.operands[1:] if o.type == ARM_OP_IMM),None)
+        if low is None: continue
+        for y in ins[i+1:min(i+8,len(ins))]:
+            if y.mnemonic.lower()=="movt" and y.operands and y.operands[0].type==1 and y.operands[0].reg==rd:
+                high=next((o.imm & 0xFFFF for o in y.operands[1:] if o.type==ARM_OP_IMM),None)
+                if high is not None and ((high<<16)|low)==0x20001850:
+                    buffer_hits.append((x.address,"MOVW/MOVT"))
+                break
+    if x.mnemonic.lower().startswith("ldr") and len(x.operands)>=2 and x.operands[1].type==ARM_OP_MEM and x.reg_name(x.operands[1].mem.base)=="pc":
+        lit=((x.address+4)&~3)+x.operands[1].mem.disp
+        val=word(lit)
+        if val is not None and (val & ~1)==0x20001850:
+            buffer_hits.append((x.address,f"LDR literal @0x{lit:08X}"))
+lines.append("### Explicit materializations of ring-buffer base 0x20001850")
+lines.extend([f"- 0x{a:08X}: {kind}" for a,kind in sorted(set(buffer_hits))] or ["- No direct MOVW/MOVT or PC-relative literal materialization found."])
+lines.append("")
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
