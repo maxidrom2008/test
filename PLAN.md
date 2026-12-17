@@ -1992,3 +1992,9 @@ Workflow запускается при изменениях в `firmware-analysi
 
 - [ ] Добавлены окна полного RTC updater `0x08039B5C..0x08039CD0`, change detector `0x08039DEC..`, callsite xrefs и данные около callback pointers `0x0805ECC0/0x0805ECD0`. Проверить после Actions.
 - [ ] Определить, какие реальные callbacks/прерывания вызывают updater и вторую event gate `0x0804F492`; установить семантику `0x20017920` и `config+0x3D6`.
+### MSG event gating from Actions №315
+
+- [x] Proved main-loop route `0x08058750 -> 0x08035A72 -> 0x0803EBF0`: it requires config byte `0x2001404E` not equal to 0 or 3, and pending byte `0x2001E274` nonzero; consumer clears the pending byte before entering handler.
+- [x] Proved pending byte writer `0x08039DBE` sets it when a time/RTC value changes; `0x08039B7A` clears it in mode 0/3.
+- [x] Proved second route `0x0804F492 -> 0x0803EBF0` has validity and mask/state checks using `0x20017920`; raw Thumb references `0x0804F493` at `0x0805ECC0/0x0805ECD0` are candidate registrations, not yet proven live.
+- [ ] Run №316: identify callsites/owner for RTC updater `0x08039B5C`, the second event callback `0x0804F492`, and config byte `0x2001404E` semantics. Then tie event path to selector at `0x20014960` at MSG write time.
