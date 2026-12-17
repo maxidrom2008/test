@@ -226,5 +226,5 @@ lines += ["## Limits","",
  "- This scan does not follow mutable pointers, arbitrary computed aliases, DMA descriptors or interprocedural arguments.",
  "- No hit does not prove a global is never accessed; use CFG and owner-specific traces for the remaining indirect paths.",
  "- No firmware bytes are modified."]
-OUT.write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+OUT.write_text("\n".join(lines)+"\n",encoding="utf-8")
 print("Wrote",OUT,"targets",len(TARGETS),"accesses",sum(map(len,events.values())))
