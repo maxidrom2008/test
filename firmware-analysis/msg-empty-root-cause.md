@@ -128,3 +128,23 @@ Therefore, with a genuinely factory-default configuration, a RING event should a
 
 
 Command-table cross-check: `pnum%d` is registered at string pointer `0x080606E8` with handler `0x0805020E`; `pst%d` at `0x0806070D` with handler `0x0805028A`; `ic` at `0x080606D3` with handler `0x08041A94`; and `sel` at `0x08060840` with handler wrapper `0x08053154` / setter `0x08053124`.
+
+## Selector-source trace update (2026-12-17; Actions №307/308)
+
+Both analysis workflows completed successfully:
+- Run №307, commit `b9221c4a1ee689f799691c060fe0234dee5f645c`, artifact `17076809766`.
+- Run №308, commit `0a6577c80751d78c12bc6731df064c1503de94b6`, artifact `17078921507`.
+
+The corrected `selector-event-global-xrefs.md` is now written with real line breaks. It confirms the seven writes and six reads of NDTP selector byte `0x20014960` previously enumerated; no new writer to that byte was found.
+
+The new source-byte trace confirms explicit code paths that access `0x20002C51`:
+- `0x080326A0` reads the byte, decrements it only when it is at least 2, writes it back, mirrors the result to config offset `+0x40C` (RAM `0x20014084`), persists that field, and sets pending byte `0x20000168` to `0x17`.
+- `0x080326E2` increments it only while it is at most 9, mirrors/persists the same config field, and also sets pending byte `0x20000168` to `0x17`.
+- The descriptor updater family beginning at `0x08043970` reads and adjusts `0x20002C51` and copies a 16-byte descriptor record from the Flash table based at `0x0805C144` into the RAM descriptor at `0x20002C88`.
+- Thunk `0x08053224` reads `0x20002C51`, writes it to NDTP selector `0x20014960`, then tail-branches to descriptor dispatcher `0x08032FD0`.
+
+Interpretation: `0x20002C51` is not proven to be an autonomous modem-event selector. The directly decoded handlers show it is also a user/configuration selection byte with increment/decrement and descriptor-refresh paths. The thunk copies that selected value into the NDTP selector, but its runtime caller and dispatch-table ownership are still not proven. Ten raw Flash occurrences of Thumb pointer `0x08053225` exist in the record family `0x0805C624..0x0805C720`; raw pointer presence alone does not establish which records are live or when they dispatch.
+
+Important limitation: the PC-literal/alias pass in `global-20002c51-trace.md` is a linear heuristic and can carry register provenance across function boundaries. Treat its broad access list as candidates, not as a verified list of all writers. The explicit MOVW/MOVT instruction windows above are stronger evidence. No runtime execution or RAM snapshot is available, so this does not establish the last selector value before the MSG builder reads `[NDTP+0x5DE]`.
+
+Next proof required: identify the owners/callers of `0x080326A0`, `0x080326E2`, the `0x08043970` descriptor callbacks, and the ten `0x08053225` pointer records; then trace the live path into `0x08053224` and the event handler. HEX remains unchanged by these analysis runs.
