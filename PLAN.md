@@ -2008,3 +2008,9 @@ Workflow запускается при изменениях в `firmware-analysi
 ### NMEA table-consumer search
 
 - [ ] Добавлен поиск ADR, PC-relative LDR literal и MOVW/MOVT конструирования адресов в диапазоне `0x0805ECA0..0x0805ED20` в `trace_msg_dispatch_provenance.py`. По результату Actions установить код, который читает NMEA records, и доказать регистрацию `0x0804F492`.
+
+## RTC updater call-site provenance (run №316)
+- [x] Scan direct call/jump references to `0x08039B5C`, `0x08039DBE`, and `0x08039B7A`.
+- [x] Confirm direct updater callers: NDTP/task initialization sequence at `0x0804C30A` and TIME-mode setter at `0x08054682`.
+- [ ] Identify the periodic/indirect callback or interrupt source that invokes the RTC change detector and sets `0x2001E274`; current direct-reference scan does not establish one.
+- [ ] Determine whether the RTC updater's initialization call at `0x0804C30A` seeds state only or also registers recurring work.
