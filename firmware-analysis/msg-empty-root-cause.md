@@ -207,3 +207,21 @@ The extended decoded call/jump-reference scan found exactly two direct call site
 The scan found no direct immediate call/jump references to the pending-flag writer `0x08039DBE` or clear helper `0x08039B7A`; their execution may be internal control flow or indirect dispatch. The RTC updater is therefore proven to run on the initialization/configuration paths above, but a recurring runtime callback/interrupt source for the change detector remains unproven. Do not infer periodic scheduling from the two direct callers.
 
 Run №316 completed successfully. HEX unchanged.
+
+
+## NMEA table registration and RTC updater callers (Actions №319–320, 2026-12-17)
+
+### NMEA registration is now statically demonstrated
+
+- Startup/initialization code at `0x0804A7EC` reaches the setup block at `0x0804A83E` when the existing pointer at `0x20014EA0` is null. The block forms R0=`0x2001789C`, R1=`0x0805ECB4`, R2=9 and calls `0x0804F90E`.
+- The only direct caller found for `0x0804F90E` is `0x0804A850`. Its complete body is: preserve table pointer/count, zero-fill `0x7C` bytes at object+8 using `0x08020F4E`, then store the table pointer and count as two words at object+0 and object+4. Thus the global object at `0x2001789C` is explicitly initialized with the Flash table pointer `0x0805ECB4` and entry count 9. This is stronger than a raw pointer occurrence: the table address is passed to a concrete initializer and persisted in the runtime object.
+- Flash data at `0x0805ECB0..0x0805ECEC` contains the associated NMEA metadata and callback/helper pointers, including callback Thumb pointer `0x0804F493` (code `0x0804F492`) and strings referenced at `0x08060D7E` / `0x08060D78` (G*RMC / G*GSA). Do not infer the record stride or claim every row's runtime execution solely from the raw word dump.
+- The callback gate `0x0804F492` accepts R2=1 or 2, requires TIME mode 0 or 3 and the `0x2001E273` update predicate to be clear, updates mask `0x20017920`, and reaches MSG handler `0x0803EBF0` only when low three mask bits equal 3 after its consistency checks. This now has a concrete startup table-registration path, though actual callback firing and device runtime values remain unobserved.
+
+### RTC updater callsites
+
+- Direct caller `0x0804C30A` is in the NDTP/task initialization sequence `0x0804C2F2..0x0804C384`; it calls `0x08039B5C` amid other subsystem initialization calls.
+- Direct caller `0x08054682` is the TIME-mode setter after writing/persisting config byte `0x2001404E`. The setter first calls predicate `0x08039DC4`; for modes 0/3 it invokes `0x08039B0E`, otherwise it invokes `0x08039B5C`.
+- No separate direct caller of the RTC change detector `0x08039DEC` was found beyond `0x08039CC8` and `0x080525A8`; the periodic source or indirect dispatch that sets `0x2001E274` remains unresolved.
+
+Static proof is now sufficient to say the NMEA callback table is installed into the global object by initialization code. It is not sufficient to say that the callback has fired on the target device, that both candidate sentences are currently arriving, or that a particular TIME mode is selected at runtime. HEX remains unchanged.
