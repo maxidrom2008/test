@@ -372,6 +372,31 @@ for base in (0x0805ECB0, 0x0805ECC0, 0x0805ECD0, 0x0805ECE0):
         v=word(base+off)
         if v is not None: lines.append(f"- +0x{off:02X}: 0x{v:08X}")
     lines.append("")
+lines += ["", "## NMEA record-table address materialization and literal loads", ""]
+table_hits = []
+for x in ins:
+    if not x.id: continue
+    m = x.mnemonic.lower()
+    if m.startswith("adr") and len(x.operands) >= 2 and x.operands[1].type == ARM_OP_IMM:
+        val = x.operands[1].imm & 0xFFFFFFFF
+        if 0x0805ECA0 <= val < 0x0805ED20: table_hits.append((x.address, "ADR", val))
+    if m.startswith("ldr") and len(x.operands) >= 2 and x.operands[1].type == ARM_OP_MEM and x.reg_name(x.operands[1].mem.base) == "pc":
+        lit = ((x.address + 4) & ~3) + x.operands[1].mem.disp
+        val = word(lit)
+        if val is not None and 0x0805ECA0 <= (val & ~1) < 0x0805ED20: table_hits.append((x.address, f"LDR literal @0x{lit:08X}", val))
+for i, x in enumerate(ins[:-1]):
+    if x.mnemonic.lower() != "movw" or not x.operands or x.operands[0].type != 1: continue
+    rd = x.operands[0].reg; low = next((o.imm & 0xFFFF for o in x.operands[1:] if o.type == ARM_OP_IMM), None)
+    if low is None: continue
+    for y in ins[i+1:min(i+8, len(ins))]:
+        if y.mnemonic.lower() == "movt" and y.operands and y.operands[0].type == 1 and y.operands[0].reg == rd:
+            high = next((o.imm & 0xFFFF for o in y.operands[1:] if o.type == ARM_OP_IMM), None)
+            if high is not None:
+                val = (high << 16) | low
+                if 0x0805ECA0 <= val < 0x0805ED20: table_hits.append((x.address, "MOVW/MOVT", val))
+            break
+for a, kind, val in sorted(set(table_hits)): lines.append(f"- 0x{a:08X}: {kind} -> 0x{val:08X}")
+if not table_hits: lines.append("- No direct ADR/literal/MOVW-MOVT table-base materialization found in decoded Flash.")
 lines += [
     "",
     "## Interpretation limits and next proof required",
