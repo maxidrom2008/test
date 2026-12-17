@@ -475,7 +475,7 @@ for target in (0x0804F924, 0x0804FA44, 0x08039F84, 0x08039F9E, 0x080525A8):
     lines.append(f"### Direct call/jump xrefs to 0x{target:08X}")
     lines.append(", ".join(f"0x{a:08X}" for a in hits) if hits else "No direct call/jump xref found; indirect dispatch or data reference remains possible.")
     lines.append("")
-for value in (0x0804F925, 0x0804FA45):
+for value in (0x0804F925, 0x0804FA45, 0x0802D9B1):
     needle = value.to_bytes(4, "little")
     hits = []
     for a in addrs:
@@ -493,13 +493,14 @@ for lo, hi, label in [
     (0x0804A7C0, 0x0804A8B0, "NMEA receive initialization caller"),
     (0x0804A500, 0x0804A5A0, "NMEA setup caller candidate"),
     (0x080586D0, 0x08058750, "main-loop callsite of NMEA setup thunk"),
+    (0x08045420, 0x08045580, "additional ring-buffer object access and RTC/event caller"),
 ]:
     lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
     for x in ins:
         if lo <= x.address < hi:
             lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
     lines.append("")
-for target in (0x08052350, 0x0804A7EC, 0x08047238, 0x080525A8):
+for target in (0x08052350, 0x0804A7EC, 0x08047238, 0x080525A8, 0x0802D9B0, 0x080444DC, 0x080447B8, 0x08044430, 0x0804441E):
     hits=[]
     for x in ins:
         if not x.id or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)): continue
