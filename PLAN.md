@@ -2157,3 +2157,10 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Подтверждено наличие CIPSEND шаблона и modem dispatcher 0x0804E800. NDTP task handler вызывает builder 0x08034004 и helper 0x08044E24, но alias/передача выходного буфера builder до аргумента CIPSEND не доказаны.
 - [x] CI run №340 завершился success; артефакт анализа загружен. Исходный HEX не изменён.
 - [ ] Следующий комплексный этап — подтвердить старый init caller, проследить object+0x1B8/helper output до modem queue/CIPSEND, затем сверить с runtime snapshot. Для device-side проверки нужны bin=0x20013E6F, MSG=0x20015496, selector=0x20014960, menu selection=0x20002C51, NDTP state=0x20015472.
+### Уточнение после полного просмотра CI run №340
+
+- [x] Старая MSG-структура найдена по formatter provenance: formatter 2025 `0x08038B4C` читает код из `[r4+0x1E0]`; повторное чтение есть в `0x08038D1C`. Это другой layout, поэтому старый offset не `+0x5DE`.
+- [x] В старом HEX есть candidate write в `[r1+0x1E0]` на `0x08042250`; также `0x0803AD9C` выполняет `strd` в `[r0+0x1E0]`, но пока не доказано, что это тот же NDTP object. Считать `0x08042250` кандидатом writer-а до установления base provenance.
+- [x] Связь NDTP builder с транспортным объектом 2026 подтверждена на уровне общего object base: builder `0x08034004` строит запись с начала `object+0x1B8`; owner/state-machine использует `object+0x1BA` как payload pointer и сохраняет пару pointer/length в `object+0x1A4/+0x1A8` (`0x0804E300..0x0804E320`), затем формирует `AT+CIPSEND` с length из `object+0x1A8` (`0x0804E324..0x0804E330`). Это доказывает регистрацию builder buffer в send descriptor и CIPSEND length setup; физический UART TX completion/server receipt остаётся runtime-вопросом.
+- [ ] Не установлен caller старого init-блока `0x0804F1F6`; подтверждено только само присваивание `1`.
+- [ ] Для окончательной диагностики конкретного устройства остаётся runtime snapshot пяти полей; статический анализ не может узнать текущее сохранённое значение bin или серверный результат.
