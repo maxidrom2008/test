@@ -555,5 +555,39 @@ lines.append("### Explicit materializations of ring-buffer object base 0x2000005
 lines.extend([f"- 0x{a:08X}: {kind}" for a,kind in sorted(set(buffer_hits))] or ["- No direct MOVW/MOVT or PC-relative literal materialization found."])
 lines.append("")
 
+
+
+# Deep follow-up: decode all binary-mode branches and the config setter that
+# owns config byte 0x20013E6F ("bin" command in the command table).
+lines += ["", "## Binary-mode setter and NDTP task-mode CFG", ""]
+for lo, hi, label in [
+    (0x08041860, 0x080418B0, "setter for config byte 0x20013E6F"),
+    (0x08043710, 0x08043970, "full NDTP task-handler CFG including both TBB switches"),
+    (0x08043A4E, 0x08043B20, "mode-1 selector-table updater and adjacent modes"),
+    (0x0804F440, 0x0804F470, "task invalidation helper called by bin setter"),
+    (0x08058E98, 0x08058F40, "factory defaults for bin and adjacent config fields"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+for target in (0x080356C4, 0x0803554C, 0x08035814, 0x0803597A, 0x080358BE, 0x08043A52, 0x0804186C, 0x08043710, 0x08034004):
+    hits=[]
+    for x in ins:
+        if not x.id or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)): continue
+        if any(op.type == ARM_OP_IMM and (op.imm & ~1) == target for op in x.operands):
+            hits.append((x.address,x.mnemonic,x.op_str))
+    lines.append(f"### Direct call/jump references to 0x{target:08X}")
+    lines.extend([f"- 0x{a:08X}: {m} {o}" for a,m,o in hits] or ["- No direct call/jump reference found."])
+    lines.append("")
+for value in (0x0804186D,0x08043A53,0x080356C5,0x0803554D,0x08035815,0x0803597B,0x080358BF):
+    needle=value.to_bytes(4,"little")
+    hits=[]
+    for a in addrs:
+        if all((a+j) in mem for j in range(4)) and bytes(mem[a+j] for j in range(4))==needle:
+            hits.append(a)
+    lines.append(f"- Raw Flash occurrences of Thumb pointer 0x{value:08X}: " + (", ".join(f"0x{x:08X}" for x in hits) if hits else "none"))
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
