@@ -255,3 +255,10 @@ No runtime callback firing has been observed; all conclusions remain static firm
 - The task handler `0x08043710` independently confirms the mode split: it calls the packet builder `0x08034004` only when `bin==2`; mode 0/1/2/3 select different task callbacks via TBB, with mode 1 selecting `0x08035814` and mode 2 selecting `0x0803597A` (and the builder call occurs in the mode-2 branch before that dispatch).
 - This is a stronger static explanation for an empty MSG than the earlier selector/whitelist hypotheses: with factory-default `bin=1`, the MSG writer is skipped regardless of whether a valid message code is selected. `bin=2` is necessary for this particular MSG-building path, but it is not sufficient by itself; the event/state gates and a valid selector still have to pass.
 - Do not change the setting blindly. First read the actual device value of `bin` and establish which task/transport mode the installation is intended to use. The original HEX remains untouched; all findings are static.
+
+
+## MSG field initialization confirmed
+
+- NDTP object constructor path: `0x0802DA4E..0x0802DA5E` passes R1=`0x20014EB8` into `0x0804CBB0`; that constructor retains the object pointer in R5 and calls `0x0804AF90` at `0x0804CCA0` with R0=R5.
+- `0x0804AF90` sets R1=`0x679` and calls `0x08020F0A`. The helper begins with `mov.w r2,#0` and is the firmware's zero-fill routine. Thus the constructor clears `0x679` bytes beginning at `0x20014EB8`; MSG at `0x20014EB8+0x5DE = 0x20015496` is inside this cleared range and starts as zero.
+- The independent writer scan in run №329 found only one decoded store to this field: `0x0803F04C`. No computed-address store to `0x20015496` was found in the seeded interprocedural scan. Combined with the `bin==2` gate, this means `bin=1` leaves the initialized MSG byte at zero.
