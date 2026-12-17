@@ -484,5 +484,29 @@ for value in (0x0804F925, 0x0804FA45):
     lines.append(f"- Raw Flash occurrences of Thumb pointer 0x{value:08X}: " +
                  (", ".join(f"0x{x:08X}" for x in hits) if hits else "none"))
 
+
+# Ownership follow-up: locate callers of the RTC/event wrapper and NMEA
+# receive setup, and inspect the whole wrapper body around 0x080525A8.
+lines += ["", "## RTC/event wrapper and NMEA receive setup ownership", ""]
+for lo, hi, label in [
+    (0x08052350, 0x080525C0, "complete RTC/event wrapper containing detector call"),
+    (0x0804A7C0, 0x0804A8B0, "NMEA receive initialization caller"),
+    (0x0804A500, 0x0804A5A0, "NMEA setup caller candidate"),
+]:
+    lines.append(f"### {label}: 0x{lo:08X}..0x{hi:08X}")
+    for x in ins:
+        if lo <= x.address < hi:
+            lines.append(f"- 0x{x.address:08X}: {x.mnemonic} {x.op_str}")
+    lines.append("")
+for target in (0x08052350, 0x0804A7EC, 0x08047238, 0x080525A8):
+    hits=[]
+    for x in ins:
+        if not x.id or not (x.group(CS_GRP_CALL) or x.group(CS_GRP_JUMP)): continue
+        if any(op.type == ARM_OP_IMM and (op.imm & ~1) == target for op in x.operands):
+            hits.append(x.address)
+    lines.append(f"### Direct call/jump xrefs to 0x{target:08X}")
+    lines.append(", ".join(f"0x{a:08X}" for a in hits) if hits else "No direct call/jump xref found.")
+    lines.append("")
+
 OUT.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print(f"Wrote {OUT}; direct refs: " + ", ".join(f"{k:08X}={len(v)}" for k,v in refs.items()))
