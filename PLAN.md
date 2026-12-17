@@ -2014,3 +2014,8 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Confirm direct updater callers: NDTP/task initialization sequence at `0x0804C30A` and TIME-mode setter at `0x08054682`.
 - [ ] Identify the periodic/indirect callback or interrupt source that invokes the RTC change detector and sets `0x2001E274`; current direct-reference scan does not establish one.
 - [ ] Determine whether the RTC updater's initialization call at `0x0804C30A` seeds state only or also registers recurring work.
+
+## NMEA parser and RTC caller follow-up
+- [x] Identify parser body at `0x0804F924`: consumes byte stream, tracks parser state at object+0x60, handles '$', '*', CR/LF and validates checksum against object+0x5C.
+- [ ] Establish direct/indirect receive-path reachability of `0x0804F924` and trace the successful-checksum path to table lookup and callback BLX.
+- [ ] Attribute additional RTC detector callsite `0x080525A8` to its containing function and caller chain; focused run №322 is queued.
