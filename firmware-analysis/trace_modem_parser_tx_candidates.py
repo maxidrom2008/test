@@ -72,6 +72,10 @@ for addr,label in TARGETS.items():
         xs=[]
         L.append(f"- Decode/read error: {e}")
     for x in xs:
+        # SKIPDATA pseudo-instructions have no operand metadata.
+        if x.id == 0 or x.mnemonic in (".byte", ".word", ".hword"):
+            L.append("- "+fmt(x))
+            continue
         dst=call_target(x)
         suffix=f"  ; BL -> {dst:#010x}" if dst is not None else ""
         mm=[o.mem for o in x.operands if o.type==ARM_OP_MEM and 0x40000000 <= o.mem.base <= 0x5fffffff]
