@@ -132,6 +132,10 @@ jobs:
         run: |
           python firmware-analysis/trace_send_descriptor_consumers.py
           cat firmware-analysis/send-descriptor-consumers.md
+      - name: Trace modem command formatting and queue helpers
+        run: |
+          python firmware-analysis/trace_modem_command_queue.py
+          cat firmware-analysis/modem-command-queue-trace.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
@@ -147,6 +151,7 @@ jobs:
             firmware-analysis/transport-path-trace.md
             firmware-analysis/end-to-end-audit.md
             firmware-analysis/send-descriptor-consumers.md
+            firmware-analysis/modem-command-queue-trace.md
             firmware-analysis/global-20002c51-trace.md
             firmware-analysis/dispatch-chain-trace.md
             firmware-analysis/scheduler-efd1-chain.md
