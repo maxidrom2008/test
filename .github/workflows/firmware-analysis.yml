@@ -187,3 +187,5 @@ jobs:
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
           if-no-files-found: error
           retention-days: 30
+
+# Ensure TIME-mode payload trace is part of the current workflow revision.
