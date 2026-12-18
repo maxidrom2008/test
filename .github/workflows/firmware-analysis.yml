@@ -136,6 +136,10 @@ jobs:
         run: |
           python firmware-analysis/trace_modem_command_queue.py
           cat firmware-analysis/modem-command-queue-trace.md
+      - name: Trace modem parser and TX candidates
+        run: |
+          python firmware-analysis/trace_modem_parser_tx_candidates.py
+          cat firmware-analysis/modem-parser-and-tx-candidates.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
@@ -152,6 +156,7 @@ jobs:
             firmware-analysis/end-to-end-audit.md
             firmware-analysis/send-descriptor-consumers.md
             firmware-analysis/modem-command-queue-trace.md
+            firmware-analysis/modem-parser-and-tx-candidates.md
             firmware-analysis/global-20002c51-trace.md
             firmware-analysis/dispatch-chain-trace.md
             firmware-analysis/scheduler-efd1-chain.md
