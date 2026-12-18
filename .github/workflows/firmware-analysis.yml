@@ -144,6 +144,10 @@ jobs:
         run: |
           python firmware-analysis/trace_time_mode_payload_paths.py
           cat firmware-analysis/time-mode-payload-paths.md
+      - name: Trace NDTP builder callees and TIME branch continuations
+        run: |
+          python firmware-analysis/trace_ndtp_builder_callees_time_branches.py
+          cat firmware-analysis/ndtp-builder-callees-and-time-branches.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
