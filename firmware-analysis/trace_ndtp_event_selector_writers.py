@@ -54,6 +54,8 @@ L=["# NDTP event-selector companion byte","",
  "## Direct references",""]
 refs=[]
 for x in all_ins:
+ if not x.id or x.mnemonic in ('.byte','.word','.hword'):
+  continue
  for o in x.operands:
   if o.type==ARM_OP_MEM and o.mem.disp==OFF:
    refs.append((x, o.mem.base))
