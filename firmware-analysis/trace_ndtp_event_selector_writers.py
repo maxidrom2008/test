@@ -2,7 +2,7 @@
 """Trace writers/readers of the NDTP callback companion byte at 0x20013E6F."""
 from pathlib import Path
 from intelhex import IntelHex
-from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL
+from capstone import Cs, CsError, CS_ARCH_ARM, CS_MODE_THUMB, CS_MODE_MCLASS, CS_GRP_CALL
 from capstone.arm import ARM_OP_IMM, ARM_OP_MEM
 
 ROOT=Path("firmware-analysis")
@@ -28,7 +28,7 @@ WINDOWS=[
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True; md.skipdata=True
 ih=IntelHex(str(HEX))
 def read(a,n): return bytes(ih[x] for x in range(a,a+n))
-def fmt(x): return f"0x{x.address:08X}: {x.mnemonic} {x.op_str}"
+def fmt(x): return f"0x{x.address:08X}: {x.mnemonic} {x.op_str}\ndef safe_operands(x):\n try: return x.operands\n except CsError: return ()
 def target_call(x):
  if not x.id or x.mnemonic in (".byte",".word",".hword") or not x.group(CS_GRP_CALL): return None
  for o in x.operands:
