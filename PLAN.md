@@ -2215,3 +2215,10 @@ Workflow запускается при изменениях в `firmware-analysi
 
 - [x] Дополнительная проверка xref-таблицы подтвердила адрес: раздел selector-event-global-xrefs.md прямо называет 0x20013E6F как NDTP callback install mode companion; 0x200141F7 в таблице не обнаружен. Два static writer xref: 0x0804188A и 0x08058EB2; 14 reader xrefs, включая task handler 0x08043752, 0x08043866, 0x080438EE. Primary writer 0x0804186C получает значение через 0x08020B14, обнуляет его, если value & 0xFC != 0, иначе сохраняет исходное значение; затем пишет byte и вызывает notification helper. Значение семантически пока не расшифровано.
 - [x] Добавлен firmware-analysis/trace_ndtp_event_selector_writers.py (commit a36b3c209ec76022988d2a9cbe31aa184ce0aa4d) для декодирования обоих writers и ключевых readers; workflow включает его (commit 40c47b17a6696005540058d060ea1740fc1e70b8). В artifact paths также включены TIME/builder reports. Ожидается новый CI run.
+
+
+### Исправление CI failure в event-selector trace
+
+- [x] Run '503 26240762' (commit workflow 40c47b17a6696005540058d060ea1740fc1e70b8) упал только на шаге `Trace NDTP event-selector writers and readers`; все предыдущие 37 шагов, включая TIME-mode и builder traces, завершились успешно. Причина: скрипт обращался к `x.operands` для Capstone SKIPDATA псевдоинструкций, что вызывает `CsError: CS_ERR_SKIPDATA`.
+- [x] Исправлено: `trace_ndtp_event_selector_writers.py` теперь пропускает `.byte/.word/.hword` и инструкции без ID до чтения operands. Fix commit `a393cfd8b9c941fd74968a805c1c2e8f52f0fdfd`. Это ошибка анализатора, не прошивки и не HEX.
+- [ ] Проверить новый Actions run от fix commit; после успеха забрать event-selector report из artifact и продолжить анализ writer/readers. Оригинальный HEX не менялся.
