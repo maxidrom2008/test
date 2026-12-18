@@ -28,10 +28,13 @@ WINDOWS=[
 md=Cs(CS_ARCH_ARM,CS_MODE_THUMB|CS_MODE_MCLASS); md.detail=True; md.skipdata=True
 ih=IntelHex(str(HEX))
 def read(a,n): return bytes(ih[x] for x in range(a,a+n))
-def fmt(x): return f"0x{x.address:08X}: {x.mnemonic} {x.op_str}\ndef safe_operands(x):\n try: return x.operands\n except CsError: return ()
+def fmt(x): return f"0x{x.address:08X}: {x.mnemonic} {x.op_str}"
+def safe_operands(x):
+ try: return x.operands
+ except CsError: return ()
 def target_call(x):
  if not x.id or x.mnemonic in (".byte",".word",".hword") or not x.group(CS_GRP_CALL): return None
- for o in x.operands:
+ for o in safe_operands(x):
   if o.type==ARM_OP_IMM:return o.imm&~1
  return None
 flash=sorted(a for a in ih.addresses() if 0x08000000<=a<0x09000000)
@@ -56,7 +59,7 @@ refs=[]
 for x in all_ins:
  if not x.id or x.mnemonic in ('.byte','.word','.hword'):
   continue
- for o in x.operands:
+ for o in safe_operands(x):
   if o.type==ARM_OP_MEM and o.mem.disp==OFF:
    refs.append((x, o.mem.base))
 for x,b in refs:
@@ -69,7 +72,7 @@ for lo,hi,label in WINDOWS:
   L.append(f"- ERROR: {e}");continue
  for x in xs:
   d=target_call(x); suf=f" ; BL -> {d:#010x}" if d is not None else ""
-  for o in x.operands:
+  for o in safe_operands(x):
    if o.type==ARM_OP_MEM and o.mem.disp==OFF:suf+=f" ; selector offset +0x{OFF:X}"
   L.append("- "+fmt(x)+suf)
  L.append("")
