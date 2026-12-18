@@ -140,6 +140,10 @@ jobs:
         run: |
           python firmware-analysis/trace_modem_parser_tx_candidates.py
           cat firmware-analysis/modem-parser-and-tx-candidates.md
+      - name: Trace TIME mode to NDTP payload paths
+        run: |
+          python firmware-analysis/trace_time_mode_payload_paths.py
+          cat firmware-analysis/time-mode-payload-paths.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
