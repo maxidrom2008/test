@@ -29,6 +29,8 @@ def read(addr, n):
 def fmt(x):
     return f"0x{x.address:08X}: {x.mnemonic} {x.op_str}"
 def call_target(x):
+    # Capstone SKIPDATA pseudo-instructions have no operand/group metadata.
+    if x.id == 0 or x.mnemonic in (".byte", ".word", ".hword"): return None
     if not x.group(CS_GRP_CALL): return None
     for op in x.operands:
         if op.type == ARM_OP_IMM: return op.imm & ~1
