@@ -2247,3 +2247,14 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Run #364 (ID `50457427606`, commit script) и #365 (ID `50457433715`, commit workflow) были queued на момент обновления; проверить #365, поскольку только он гарантированно включает новый шаг и artifact path. Не считать трассировку подтверждённой до успешного CI и чтения нового отчёта.
 - [ ] После отчёта сопоставить значения selector 0..3 с таблицей, callback-ами и TIME runtime observations; отдельной проверкой установить, какие пути действительно заполняют `object+0x1B8` и проходят owner descriptor gate.
 - Исходный HEX остаётся read-only. Статический анализ не доказывает runtime UART TX и серверный decode.
+
+
+### Correction after decoding selector table (2026-12-19)
+
+- [x] Run #365 (ID `50457433715`) completed `success`; artifact ID `17297394305` downloaded and report `ndtp-selector-dispatch-table.md` inspected.
+- [x] **Correction to prior analysis:** table `0x0805D034` is not a callback-pointer table. Its four 32-bit entries are scalar thresholds: selector 0 = `0x14` (20), selector 1 = `0x0A` (10), selector 2 = 1, selector 3 = 1. The previous report's CFG attempts at addresses `0x14` and `0x0A` were meaningless and must not be used as evidence of callbacks. This corrects the interpretation recorded in the previous PLAN section.
+- [x] Reader `0x080423C6` loads signed selector byte `0x20013E6F`, selects threshold from `0x0805D034 + selector*4` for 0..3 (fallback threshold 1), computes ring-buffer available count from indices at `base+0x0A` and global `0x2001795E` / current index `base+8`, then returns boolean `count >= threshold`. This is a buffer-readiness predicate, not a callback dispatcher.
+- [x] Reader `0x0802485C` uses the same threshold table in its ring-buffer count check, then updates the selected buffer index. It also has a separate TBB jump table that chooses an increment amount; its case map is being decoded independently and must not be conflated with `0x0805D034`.
+- [x] Corrected `firmware-analysis/trace_ndtp_selector_dispatch_table.py` in commit `12a66213c5d2b92a8645b2d477352890b40654f6`: output now explicitly labels scalar thresholds, scans indexed references, and decodes the separate TBB bytes. Previous CFG/function-pointer interpretation removed.
+- [ ] Verify CI run triggered by commit `12a6621...`; inspect corrected artifact report and TBB mapping. Next trace all callsites of readers `0x0802485C` and `0x080423C6`, recover caller object/index provenance, and connect threshold readiness to NDTP task scheduling and observed empty/non-empty packet split. Keep TIME mode byte `0x2001404E` separate from selector byte `0x20013E6F`.
+- Original HEX remains read-only. Static buffer-readiness analysis does not prove runtime UART TX or server decoding.
