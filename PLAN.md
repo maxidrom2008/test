@@ -2237,3 +2237,13 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] В task handler `0x08043710` selector byte читается в `0x08043752`; при slot index 0..2 дальнейший builder path различает selector==3, selector==2 и остальные значения. Ветка selector==2 вызывает `0x08034004` после записи task-state byte; selector==3 уходит в callback `0x0802C602`. Это статическая структура кода, не доказательство выполнения конкретной ветки на устройстве.
 - [ ] Следующий шаг: разобрать таблицы `0x0805D034` (используется signed reader при selector<=3) и callback table targets для selector 0..3; сопоставить все readers с режимами TIME и с observed empty/non-empty server packets. Отдельно продолжить разбор selector switch внутри `0x08034004` и owner gate `0x0804E2F0` (state byte +1 == 1).
 - Исходный HEX не изменялся. Результаты CI подтверждают корректность аналитического скрипта, но не подтверждают runtime UART TX или приём/декодирование пакета сервером.
+
+
+### Selector dispatch table trace added (2026-12-19)
+
+- [x] По отчёту run #363 уточнено: signed reader `0x0802485C` при несовпадении счётчика/значения читает signed selector byte `0x20013E6F`; для значений 0..3 загружает соответствующий word из таблицы `0x0805D034 + selector*4`, иначе использует fallback `ip=1`. Второй reader `0x080423C6` делает аналогичную bounds check и загружает из той же таблицы. Это указывает на общую таблицу поведения, но её элементы нельзя называть callback-ами до декодирования raw words и последующего control-flow.
+- [x] Добавлен скрипт `firmware-analysis/trace_ndtp_selector_dispatch_table.py` (commit `07018bce13f4088a975e894723e3bf72b69ebd8d`). Он извлекает 4 указателя таблицы `0x0805D034`, строит CFG для непустых целей и исследует функции `0x0802C602`, `0x0802C596`, установленные slot callbacks `0x0803DE8E/0x0803DF0E/0x08036588` и reader `0x080423C6`.
+- [x] Workflow обновлён: добавлен отдельный шаг `Decode NDTP selector dispatch table and callback targets` и включение отчёта `ndtp-selector-dispatch-table.md` в artifact (commit `fa1b2da9a194db0b2d6f4e8f277aa3d3a2b6a6c2`).
+- [ ] Run #364 (ID `50457427606`, commit script) и #365 (ID `50457433715`, commit workflow) были queued на момент обновления; проверить #365, поскольку только он гарантированно включает новый шаг и artifact path. Не считать трассировку подтверждённой до успешного CI и чтения нового отчёта.
+- [ ] После отчёта сопоставить значения selector 0..3 с таблицей, callback-ами и TIME runtime observations; отдельной проверкой установить, какие пути действительно заполняют `object+0x1B8` и проходят owner descriptor gate.
+- Исходный HEX остаётся read-only. Статический анализ не доказывает runtime UART TX и серверный decode.
