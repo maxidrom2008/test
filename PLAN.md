@@ -2258,3 +2258,12 @@ Workflow запускается при изменениях в `firmware-analysi
 - [x] Corrected `firmware-analysis/trace_ndtp_selector_dispatch_table.py` in commit `12a66213c5d2b92a8645b2d477352890b40654f6`: output now explicitly labels scalar thresholds, scans indexed references, and decodes the separate TBB bytes. Previous CFG/function-pointer interpretation removed.
 - [ ] Verify CI run triggered by commit `12a6621...`; inspect corrected artifact report and TBB mapping. Next trace all callsites of readers `0x0802485C` and `0x080423C6`, recover caller object/index provenance, and connect threshold readiness to NDTP task scheduling and observed empty/non-empty packet split. Keep TIME mode byte `0x2001404E` separate from selector byte `0x20013E6F`.
 - Original HEX remains read-only. Static buffer-readiness analysis does not prove runtime UART TX or server decoding.
+
+
+### Trace callsites of selector threshold readers (2026-12-19)
+
+- [x] Added `firmware-analysis/trace_selector_threshold_callers.py` (commit `6d496985f6866fc64d0a0c744d3b734f8dd9244c`). It finds direct BL callsites of `0x0802485C` and `0x080423C6` and records argument setup windows.
+- [x] Added workflow step and artifact path `selector-threshold-callers.md` (commit `9dceec8e77cafd742bcf710658523c31b2614232`).
+- [ ] Run #366 (ID `50462480887`, selector scalar-table correction) and the workflow run triggered by commit `9dceec8...` must both pass; inspect both reports. Do not mark the new caller trace validated until its own run succeeds.
+- [ ] Use caller windows to identify which ring buffers are checked/advanced and whether those are part of NDTP task scheduling. Then trace the configuration writer and initialization values for selector byte `0x20013E6F`; keep it distinct from TIME mode `0x2001404E`.
+- The threshold table is confirmed as scalar values 20, 10, 1, 1; it is not a function-pointer table. Earlier callback interpretation is withdrawn. Original HEX read-only; static analysis does not prove runtime UART TX/server decode.
