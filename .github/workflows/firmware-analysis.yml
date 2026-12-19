@@ -156,6 +156,10 @@ jobs:
         run: |
           python firmware-analysis/trace_ndtp_selector_dispatch_table.py
           cat firmware-analysis/ndtp-selector-dispatch-table.md
+      - name: Trace callers of selector threshold readers
+        run: |
+          python firmware-analysis/trace_selector_threshold_callers.py
+          cat firmware-analysis/selector-threshold-callers.md
       - name: Build and validate separate fixed HEX
         run: |
           python firmware-analysis/patch_firmware.py
@@ -198,6 +202,7 @@ jobs:
             firmware-analysis/ndtp-builder-callees-and-time-branches.md
             firmware-analysis/ndtp-event-selector-writers.md
             firmware-analysis/ndtp-selector-dispatch-table.md
+            firmware-analysis/selector-threshold-callers.md
             firmware-analysis/two-slot-scheduler-trace.md
             firmware-analysis/fixed-hex-validation.md
             firmware-analysis/ASN_GD32F450_rev95_2026-11-09_FIXED.hex
