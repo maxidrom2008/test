@@ -2267,3 +2267,15 @@ Workflow запускается при изменениях в `firmware-analysi
 - [ ] Run #366 (ID `50462480887`, selector scalar-table correction) and the workflow run triggered by commit `9dceec8...` must both pass; inspect both reports. Do not mark the new caller trace validated until its own run succeeds.
 - [ ] Use caller windows to identify which ring buffers are checked/advanced and whether those are part of NDTP task scheduling. Then trace the configuration writer and initialization values for selector byte `0x20013E6F`; keep it distinct from TIME mode `0x2001404E`.
 - The threshold table is confirmed as scalar values 20, 10, 1, 1; it is not a function-pointer table. Earlier callback interpretation is withdrawn. Original HEX read-only; static analysis does not prove runtime UART TX/server decode.
+
+
+### Правило отладки и CI: только целевая проверка (обязательное) — 2026-12-19
+
+- [x] Зафиксировано требование: на этапе разработки/отладки запускать и анализировать **только проверку, относящуюся к изменённому файлу, функции или гипотезе**. Не запускать полную сборку/полный firmware-analysis workflow после каждого небольшого исправления.
+- [x] Полный прогон всех проверок, сборок и сравнений выполнять **один раз на финальном этапе**, когда локальные целевые проверки завершены и изменения готовы к итоговой валидации.
+- [ ] Перед каждым следующим изменением сначала определить минимальную достаточную проверку (например, syntax/compile конкретного Python-скрипта, запуск только этого скрипта на неизменном HEX, проверка конкретного отчёта). Если нужна GitHub Actions проверка — использовать отдельный targeted job/workflow, не запускать остальные этапы.
+- [ ] Не добавлять новые диагностические шаги в общий workflow без необходимости. Не делать коммиты только ради повторного запуска полного анализа.
+- [ ] Существующие широкие прогоны #366–#368 считать уже запущенными; не инициировать повторные полные прогоны ради отладки. Дальше проверять только результаты относящиеся к текущей задаче.
+- [ ] На финальном этапе выполнить полный workflow целиком и сохранить его итоговый отчёт.
+
+Это правило имеет приоритет над прежней привычкой запускать полный workflow на каждый коммит. Исходный HEX по-прежнему read-only.
