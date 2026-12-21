@@ -4,7 +4,7 @@ from host.protocol import (
     AUDIO_IN, HEADER, MAGIC, MAX_PAYLOAD, TEXT, StreamDecoder,
     decode_frame, encode_frame,
 )
-from host.assistant import pcm_to_wav, resample_pcm16, send_audio, send_text
+from host.assistant import pcm_to_wav, read_exact, read_frame, resample_pcm16, send_audio, send_text
 
 
 def test_round_trip_binary_audio():
@@ -136,3 +136,31 @@ def test_send_text_keeps_utf8_codepoints_inside_each_frame(monkeypatch):
     assert "".join(frame.payload.decode("utf-8") for frame in frames) == text
     assert [frame.sequence for frame in frames] == [41, 42, 43]
     assert next_seq == 44
+
+
+class TimeoutPort:
+    def __init__(self, chunks):
+        self.chunks = iter(chunks)
+
+    def read(self, count):
+        try:
+            chunk = next(self.chunks)
+        except StopIteration:
+            return b""
+        return chunk[:count]
+
+
+def test_read_exact_raises_on_serial_timeout():
+    port = TimeoutPort([b"ab", b""])
+    with pytest.raises(TimeoutError, match="2 of 4 bytes"):
+        read_exact(port, 4)
+
+
+def test_read_frame_can_recover_after_partial_frame_timeout():
+    valid = encode_frame(AUDIO_IN, 17, b"pcm")
+    # The first attempt consumes an incomplete header and times out. The next
+    # call starts at arbitrary remaining bytes and must find the next VA marker.
+    port = TimeoutPort([b"V", b"A", b"\\x02", b"", valid])
+    with pytest.raises(TimeoutError):
+        read_frame(port)
+    assert read_frame(port) == (AUDIO_IN, 17, b"pcm")

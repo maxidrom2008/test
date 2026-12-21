@@ -32,11 +32,17 @@ EVENT_RECORD_STOP = 2
 
 
 def read_exact(port, count: int) -> bytes:
+    """Read exactly count bytes or fail when the serial port times out."""
+    if count < 0:
+        raise ValueError("byte count must not be negative")
     data = bytearray()
     while len(data) < count:
         chunk = port.read(count - len(data))
-        if chunk:
-            data.extend(chunk)
+        if not chunk:
+            raise TimeoutError(
+                f"serial read timed out after {len(data)} of {count} bytes"
+            )
+        data.extend(chunk)
     return bytes(data)
 
 
@@ -208,7 +214,13 @@ def main():
     with serial.Serial(cfg["serial_port"], int(cfg.get("serial_baud", 115200)), timeout=0.25) as port:
         logging.info("Waiting for device packets")
         while True:
-            frame = read_frame(port)
+            try:
+                frame = read_frame(port)
+            except TimeoutError:
+                # USB CDC is idle between packets; retry without spinning forever
+                # inside read_exact(). A partial frame is discarded and the next
+                # read_frame() resynchronizes on the VA magic bytes.
+                continue
             if frame is None:
                 continue
             packet_type, _, payload = frame
