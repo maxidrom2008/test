@@ -1,13 +1,13 @@
 #include "touch_cst820.h"
+#include <stddef.h>
 #include "board_v2.h"
 
 #include "hardware/gpio.h"
 #include "hardware/i2c.h"
 #include "pico/stdlib.h"
 
-#define CST_REG_STATUS 0x02
 #define CST_REG_CHIP_ID 0xA7
-#define CST_REG_DATA 0x02
+#define CST_REG_DATA 0x01
 
 static bool s_ready;
 
