@@ -1,0 +1,28 @@
+; RP2350 QSPI TX engine: two PIO cycles per four-bit nibble.
+.program qspi_tx
+.side_set 1
+.wrap_target
+    out pins, 4    side 0
+    nop            side 1
+.wrap
+
+% c-sdk {
+#include "hardware/gpio.h"
+
+static inline void qspi_tx_program_init(PIO pio, uint sm, uint offset,
+                                        uint pin_clk, uint pin_d0, float clkdiv)
+{
+    pio_sm_config c = qspi_tx_program_get_default_config(offset);
+    pio_gpio_init(pio, pin_clk);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin_clk, 1, true);
+    sm_config_set_sideset_pins(&c, pin_clk);
+    for (uint i = 0; i < 4; ++i) pio_gpio_init(pio, pin_d0 + i);
+    pio_sm_set_consecutive_pindirs(pio, sm, pin_d0, 4, true);
+    sm_config_set_out_pins(&c, pin_d0, 4);
+    sm_config_set_out_shift(&c, false, true, 8);
+    sm_config_set_clkdiv(&c, clkdiv);
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_clear_fifos(pio, sm);
+    pio_sm_set_enabled(pio, sm, true);
+}
+%}

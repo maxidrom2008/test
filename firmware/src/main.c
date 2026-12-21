@@ -10,6 +10,7 @@
 #include "hardware/gpio.h"
 #include "board_v2.h"
 #include "touch_cst820.h"
+#include "co5300.h"
 
 int main(void)
 {
@@ -22,6 +23,13 @@ int main(void)
     gpio_put(BOARD_LCD_PWR_EN, 1);
     sleep_ms(1200);
     printf("\nRP2350 Voice Assistant — V2 hardware probe\n");
+
+    if (!co5300_init()) {
+        printf("ERROR: CO5300 initialization failed.\\n");
+        while (true) tight_loop_contents();
+    }
+    co5300_fill(0x07E0); // solid green panel test
+    printf("DISPLAY: CO5300 initialized; green test frame sent.\\n");
 
     if (!cst820_init()) {
         printf("ERROR: CST820 did not acknowledge at I2C 0x15. Check board revision, wiring, reset and I2C bus.\n");
