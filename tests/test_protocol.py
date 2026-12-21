@@ -141,13 +141,17 @@ def test_send_text_keeps_utf8_codepoints_inside_each_frame(monkeypatch):
 class TimeoutPort:
     def __init__(self, chunks):
         self.chunks = iter(chunks)
+        self.pending = bytearray()
 
     def read(self, count):
-        try:
-            chunk = next(self.chunks)
-        except StopIteration:
-            return b""
-        return chunk[:count]
+        while not self.pending:
+            try:
+                self.pending.extend(next(self.chunks))
+            except StopIteration:
+                return b""
+        result = bytes(self.pending[:count])
+        del self.pending[:count]
+        return result
 
 
 def test_read_exact_raises_on_serial_timeout():
