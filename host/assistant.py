@@ -1,8 +1,7 @@
 """Windows USB-serial voice assistant bridge.
 
-Requires a device implementing docs/protocol.md. This script is a host-side
-starter implementation; it cannot communicate with the current firmware
-skeleton until audio/touch drivers and packet transport are implemented.
+The device must implement docs/protocol.md. Heavy optional dependencies are
+loaded only when their corresponding pipeline stage is used.
 """
 from __future__ import annotations
 
@@ -10,40 +9,31 @@ import argparse
 import io
 import json
 import logging
-import struct
 import subprocess
 import tempfile
 import wave
 from pathlib import Path
 
-import requests
-import serial
-from faster_whisper import WhisperModel
+from host.protocol import (
+    AUDIO_IN, AUDIO_OUT, EVENT, MAX_PAYLOAD, STATUS, TEXT,
+    HEADER, MAGIC, encode_frame,
+)
 
-MAGIC = b"VA"
-HEADER = struct.Struct("<2sBHI")
-EVENT = 0x01
-AUDIO_IN = 0x02
-AUDIO_OUT = 0x03
-TEXT = 0x04
-STATUS = 0x05
 EVENT_RECORD_START = 1
 EVENT_RECORD_STOP = 2
-MAX_PAYLOAD = 4096
 
 
-def read_exact(port: serial.Serial, count: int) -> bytes:
+def read_exact(port, count: int) -> bytes:
     data = bytearray()
     while len(data) < count:
         chunk = port.read(count - len(data))
-        if not chunk:
-            continue
-        data.extend(chunk)
+        if chunk:
+            data.extend(chunk)
     return bytes(data)
 
 
-def read_frame(port: serial.Serial):
-    # Scan for magic to recover from a byte lost during reconnect.
+def read_frame(port):
+    """Read one framed packet, resynchronizing after arbitrary noise."""
     window = bytearray()
     while True:
         window.extend(read_exact(port, 1))
@@ -59,15 +49,14 @@ def read_frame(port: serial.Serial):
     return packet_type, seq, read_exact(port, length)
 
 
-def send_frame(port: serial.Serial, packet_type: int, seq: int, payload: bytes):
-    if len(payload) > MAX_PAYLOAD:
-        raise ValueError("payload exceeds protocol maximum")
-    port.write(HEADER.pack(MAGIC, packet_type, seq & 0xFFFF, len(payload)))
-    port.write(payload)
+def send_frame(port, packet_type: int, seq: int, payload: bytes):
+    port.write(encode_frame(packet_type, seq, payload))
     port.flush()
 
 
 def pcm_to_wav(pcm: bytes, sample_rate: int) -> bytes:
+    if len(pcm) % 2:
+        raise ValueError("PCM16 data must contain an even number of bytes")
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:
         wav.setnchannels(1)
@@ -84,9 +73,7 @@ def transcribe(model, pcm: bytes, cfg: dict) -> str:
         wav_path = Path(tmp.name)
     try:
         segments, _ = model.transcribe(
-            str(wav_path),
-            language=cfg.get("language", "ru"),
-            vad_filter=True,
+            str(wav_path), language=cfg.get("language", "ru"), vad_filter=True
         )
         return " ".join(segment.text.strip() for segment in segments).strip()
     finally:
@@ -94,6 +81,8 @@ def transcribe(model, pcm: bytes, cfg: dict) -> str:
 
 
 def ask_lm_studio(text: str, cfg: dict) -> str:
+    import requests
+
     url = cfg["lm_studio_base_url"].rstrip("/") + "/chat/completions"
     payload = {
         "model": cfg["lm_studio_model"],
@@ -105,41 +94,56 @@ def ask_lm_studio(text: str, cfg: dict) -> str:
     }
     response = requests.post(url, json=payload, timeout=180)
     response.raise_for_status()
-    return response.json()["choices"][0]["message"]["content"].strip()
+    answer = response.json()["choices"][0]["message"]["content"]
+    if not isinstance(answer, str) or not answer.strip():
+        raise RuntimeError("LM Studio returned an empty assistant response")
+    return answer.strip()
 
 
 def synthesize_piper(text: str, cfg: dict) -> bytes:
-    command = [cfg["piper_executable"], "--model", cfg["piper_model"], "--output_file", "-"]
-    if cfg.get("piper_config"):
-        command += ["--config", cfg["piper_config"]]
-    result = subprocess.run(
-        command, input=text.encode("utf-8"), stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE, check=True, timeout=180,
-    )
-    with wave.open(io.BytesIO(result.stdout), "rb") as wav:
-        if wav.getnchannels() != 1 or wav.getsampwidth() != 2:
-            raise RuntimeError("Piper output must be mono 16-bit PCM WAV")
-        return wav.readframes(wav.getnframes())
+    """Ask Piper to write a WAV file, then return its mono PCM16 samples."""
+    with tempfile.TemporaryDirectory(prefix="rp2350-piper-") as directory:
+        output_wav = Path(directory) / "speech.wav"
+        command = [
+            cfg["piper_executable"], "--model", cfg["piper_model"],
+            "--output_file", str(output_wav),
+        ]
+        if cfg.get("piper_config"):
+            command += ["--config", cfg["piper_config"]]
+        subprocess.run(
+            command, input=text.encode("utf-8"), stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, check=True, timeout=180,
+        )
+        if not output_wav.is_file():
+            raise RuntimeError("Piper did not create its output WAV file")
+        with wave.open(str(output_wav), "rb") as wav:
+            if wav.getnchannels() != 1 or wav.getsampwidth() != 2:
+                raise RuntimeError("Piper output must be mono 16-bit PCM WAV")
+            return wav.readframes(wav.getnframes())
 
 
 def send_text(port, seq: int, text: str):
     data = text.encode("utf-8")
     for start in range(0, len(data), MAX_PAYLOAD):
         send_frame(port, TEXT, seq, data[start:start + MAX_PAYLOAD])
-        seq += 1
+        seq = (seq + 1) & 0xFFFF
     return seq
 
 
 def send_audio(port, seq: int, pcm: bytes):
-    # Keep chunks even-sized for PCM16.
+    if len(pcm) % 2:
+        raise ValueError("PCM16 data must contain an even number of bytes")
     chunk_size = MAX_PAYLOAD - (MAX_PAYLOAD % 2)
     for start in range(0, len(pcm), chunk_size):
         send_frame(port, AUDIO_OUT, seq, pcm[start:start + chunk_size])
-        seq += 1
+        seq = (seq + 1) & 0xFFFF
     return seq
 
 
 def main():
+    import serial
+    from faster_whisper import WhisperModel
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="host/config.json")
     args = parser.parse_args()
@@ -148,8 +152,7 @@ def main():
 
     logging.info("Loading Whisper model %s", cfg["whisper_model"])
     model = WhisperModel(
-        cfg["whisper_model"],
-        device=cfg.get("whisper_device", "cpu"),
+        cfg["whisper_model"], device=cfg.get("whisper_device", "cpu"),
         compute_type=cfg.get("whisper_compute_type", "int8"),
     )
     seq = 0
@@ -171,7 +174,7 @@ def main():
                     recording = True
                     logging.info("Recording started")
                     send_frame(port, STATUS, seq, "Слушаю…".encode())
-                    seq += 1
+                    seq = (seq + 1) & 0xFFFF
                 elif event == EVENT_RECORD_STOP:
                     recording = False
                     logging.info("Recording stopped; %d bytes", len(audio_buffer))
@@ -181,21 +184,20 @@ def main():
                         recognized = transcribe(model, bytes(audio_buffer), cfg)
                         if not recognized:
                             send_frame(port, STATUS, seq, "Не расслышал речь".encode())
-                            seq += 1
+                            seq = (seq + 1) & 0xFFFF
                             continue
                         logging.info("Recognized: %s", recognized)
                         seq = send_text(port, seq, recognized)
                         answer = ask_lm_studio(recognized, cfg)
                         logging.info("Assistant: %s", answer)
                         seq = send_text(port, seq, answer)
-                        pcm = synthesize_piper(answer, cfg)
-                        seq = send_audio(port, seq, pcm)
+                        seq = send_audio(port, seq, synthesize_piper(answer, cfg))
                         send_frame(port, STATUS, seq, "Готово".encode())
-                        seq += 1
+                        seq = (seq + 1) & 0xFFFF
                     except Exception:
                         logging.exception("Conversation pipeline failed")
                         send_frame(port, STATUS, seq, "Ошибка обработки — смотри лог ПК".encode())
-                        seq += 1
+                        seq = (seq + 1) & 0xFFFF
             elif packet_type == AUDIO_IN and recording:
                 audio_buffer.extend(payload)
 
