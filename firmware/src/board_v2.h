@@ -1,4 +1,5 @@
 #pragma once
+#include "hardware/i2c.h"
 
 /*
  * RP2350-Touch-AMOLED-1.8 board wiring reference.
