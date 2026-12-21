@@ -12,20 +12,25 @@ Source supplied by the owner: https://www.waveshare.com/wiki/RP2350-Touch-AMOLED
 | Display controller | CO5300AF-05 |
 | Touch controller | CST820 |
 
-The owner explicitly confirmed the board is V2 and supplied the V2.0 wiki parameter table (updated 2026-11-24).
+The owner supplied the V2.0 wiki parameter table (updated 2026-11-24). The currently indexed wiki page may still show V1 data in its extracted text; use the owner's V2 table for the revision identity.
+
+## Provisional RP2350 board wiring
+
+The repository `rbirkby/waveshare-touch-amoled-1.8-fluidparticles` documents a hardware-tested pin map for the RP2350 1.8-inch board layout: QSPI CS=GP9, CLK=GP10, D0..D3=GP11..14, panel reset=GP15, panel power enable=GP17; I2C1 SDA=GP6/SCL=GP7; touch reset=GP5 and INT=GP4. This reference was written for V1 SH8601/FT3168, so the pin map is a useful starting point, **not proof that all V2 wiring and sequences are identical**.
+
+## V2 touch implementation
+
+The firmware now probes CST820 at I2C address 0x15 and uses the CST816-family coordinate register layout as an initial compatibility implementation. This has not yet been confirmed against the Waveshare V2 firmware package or physical board. A successful build alone does not establish correct touch coordinates.
 
 ## Audio
 
-The project plan assumes the board's ES8311 audio codec / microphone / speaker path, but its exact V2 wiring, I2S format, clocks, gain and supported sample rates must be verified against the matching Waveshare V2 demo source before implementing the driver.
+The board contains an ES8311 audio codec, onboard microphone and speaker/amplifier path. Exact V2 I2S clocks, format, codec routing and PA enable must be verified before implementing capture/playback.
 
-## Mandatory verification before hardware build
+## Mandatory verification before release
 
-- [ ] Obtain the V2-specific Waveshare demo package/source.
-- [ ] Confirm RP2350 GPIO mapping for QSPI display, CST820 I2C/interrupt/reset, ES8311 I2C/I2S and amplifier enable.
-- [ ] Confirm CST820 register/init sequence and touch coordinate orientation.
-- [ ] Confirm CO5300AF-05 init sequence, QSPI mode, pixel format and rotation.
-- [ ] Confirm ES8311 clock tree, sample format, microphone route and speaker output route.
-- [ ] Test USB CDC enumeration and sustained throughput on Windows.
-- [ ] Test capture/playback on the physical V2 board.
-
-Do not copy V1 touch-controller code. The V2 touch controller is CST820.
+- [ ] Compare the provisional GPIO map against the exact V2 schematic/demo.
+- [ ] Confirm CST820 register layout, ID and coordinate orientation on hardware.
+- [ ] Obtain CO5300AF-05 init sequence from V2 demo; do not reuse SH8601 init.
+- [ ] Confirm ES8311 clock tree, sample format, microphone and speaker routes.
+- [ ] Test USB CDC sustained throughput and packet flow on Windows.
+- [ ] Build and test complete audio round-trip on the physical V2 board.
