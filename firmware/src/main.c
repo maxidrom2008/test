@@ -1,7 +1,7 @@
 /*
  * V2 touch bring-up firmware.
  *
- * This diagnostic target validates USB CDC + the V2 CST820 touch path.
+ * This diagnostic target validates USB CDC + V2 CO5300/CST820 bring-up.
  * It initializes the V2 CO5300 panel, paints a solid test frame, and probes
  * CST820 touch. ES8311 audio and USB packet transport are not implemented yet.
  */
