@@ -155,7 +155,7 @@ class TimeoutPort:
 
 
 def test_read_exact_raises_on_serial_timeout():
-    port = TimeoutPort([b"ab", b""])
+    port = TimeoutPort([b"V", b"A", b"\x02", b"", valid])
     with pytest.raises(TimeoutError, match="2 of 4 bytes"):
         read_exact(port, 4)
 
