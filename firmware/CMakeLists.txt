@@ -19,7 +19,7 @@ add_executable(voice_assistant
     src/co5300.c
 )
 
-pico_generate_pio_header(voice_assistant src/qspi_tx.pio)
+pico_generate_pio_header(voice_assistant ${CMAKE_CURRENT_LIST_DIR}/src/qspi_tx.pio)
 
 target_include_directories(voice_assistant PRIVATE src)
 target_link_libraries(voice_assistant

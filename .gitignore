@@ -1,8 +1,0 @@
-host/config.json
-host/runtime/
-.venv/
-__pycache__/
-*.pyc
-firmware/build/
-build/
-*.uf2
