@@ -9,11 +9,8 @@ from host.assistant import pcm_to_wav, send_audio
 
 def test_round_trip_binary_audio():
     payload = bytes(range(256)) * 4
-    encoded = encode_frame(AUDIO_IN, 65537, payload)
-    frame = decode_frame(encoded)
-    assert frame.packet_type == AUDIO_IN
-    assert frame.sequence == 1
-    assert frame.payload == payload
+    frame = decode_frame(encode_frame(AUDIO_IN, 65537, payload))
+    assert (frame.packet_type, frame.sequence, frame.payload) == (AUDIO_IN, 1, payload)
 
 
 def test_empty_payload():
@@ -24,7 +21,7 @@ def test_empty_payload():
 
 def test_rejects_bad_magic():
     with pytest.raises(ValueError, match="magic"):
-        decode_frame(b"NO" + b"\\x00" * (HEADER.size - 2))
+        decode_frame(b"NO" + b"\x00" * (HEADER.size - 2))
 
 
 def test_rejects_truncated_frame():
@@ -43,13 +40,13 @@ def test_rejects_oversize_payload():
 
 
 def test_stream_decoder_handles_fragmented_and_concatenated_frames():
-    first = encode_frame(AUDIO_IN, 7, b"\\x00\\xff")
+    first = encode_frame(AUDIO_IN, 7, b"\x00\xff")
     second = encode_frame(4, 8, "Привет".encode())
     decoder = StreamDecoder()
     assert decoder.feed(b"noise" + first[:3]) == []
     result = decoder.feed(first[3:] + second)
     assert [(f.packet_type, f.sequence, f.payload) for f in result] == [
-        (AUDIO_IN, 7, b"\\x00\\xff"), (4, 8, "Привет".encode())
+        (AUDIO_IN, 7, b"\x00\xff"), (4, 8, "Привет".encode())
     ]
     assert decoder.discarded_bytes == 5
 
@@ -66,13 +63,13 @@ def test_stream_decoder_recovers_after_bad_length_header():
 
 def test_pcm_to_wav_rejects_odd_byte_count():
     with pytest.raises(ValueError, match="even"):
-        pcm_to_wav(b"\\x00", 16000)
+        pcm_to_wav(b"\x00", 16000)
 
 
 def test_pcm_to_wav_writes_mono_16bit():
     import io
     import wave
-    wav_bytes = pcm_to_wav(b"\\x00\\x00" * 160, 16000)
+    wav_bytes = pcm_to_wav(b"\x00\x00" * 160, 16000)
     with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
         assert wav.getnchannels() == 1
         assert wav.getsampwidth() == 2
@@ -91,9 +88,9 @@ class FakePort:
 
 
 def test_send_audio_chunks_and_wraps_sequence():
-    from host.protocol import decode_frame
     port = FakePort()
-    next_seq = send_audio(port, 65535, b"\\x01\\x02" * 3000)
+    pcm = b"\x01\x02" * 3000
+    next_seq = send_audio(port, 65535, pcm)
     frames = []
     offset = 0
     while offset < len(port.data):
@@ -102,5 +99,5 @@ def test_send_audio_chunks_and_wraps_sequence():
         frames.append(decode_frame(bytes(port.data[offset:offset + size])))
         offset += size
     assert [f.sequence for f in frames] == [65535, 0]
-    assert b"".join(f.payload for f in frames) == b"\\x01\\x02" * 3000
+    assert b"".join(f.payload for f in frames) == pcm
     assert next_seq == 1

@@ -14,7 +14,7 @@ import tempfile
 import wave
 from pathlib import Path
 
-from host.protocol import (
+try:\n    from host.protocol import (
     AUDIO_IN, AUDIO_OUT, EVENT, MAX_PAYLOAD, STATUS, TEXT,
     HEADER, MAGIC, encode_frame,
 )
