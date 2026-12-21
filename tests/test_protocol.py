@@ -1,10 +1,10 @@
 import pytest
 
 from host.protocol import (
-    AUDIO_IN, HEADER, MAGIC, MAX_PAYLOAD, StreamDecoder,
+    AUDIO_IN, HEADER, MAGIC, MAX_PAYLOAD, TEXT, StreamDecoder,
     decode_frame, encode_frame,
 )
-from host.assistant import pcm_to_wav, resample_pcm16, send_audio
+from host.assistant import pcm_to_wav, resample_pcm16, send_audio, send_text
 
 
 def test_round_trip_binary_audio():
@@ -113,3 +113,26 @@ def test_resample_pcm16_changes_frame_count_and_preserves_format():
 def test_resample_pcm16_rejects_invalid_rate():
     with pytest.raises(ValueError, match="positive"):
         resample_pcm16(b"\x00\x00", 0, 16000)
+
+
+def test_send_text_keeps_utf8_codepoints_inside_each_frame(monkeypatch):
+    import host.assistant as assistant
+
+    monkeypatch.setattr(assistant, "MAX_PAYLOAD", 5)
+    port = FakePort()
+    text = "AЖ🙂Б"
+    next_seq = send_text(port, 41, text)
+
+    frames = []
+    offset = 0
+    while offset < len(port.data):
+        _, _, _, length = HEADER.unpack_from(port.data, offset)
+        size = HEADER.size + length
+        frames.append(decode_frame(bytes(port.data[offset:offset + size])))
+        offset += size
+
+    assert all(frame.packet_type == TEXT for frame in frames)
+    assert all(len(frame.payload.decode("utf-8")) >= 1 for frame in frames)
+    assert "".join(frame.payload.decode("utf-8") for frame in frames) == text
+    assert [frame.sequence for frame in frames] == [41, 42, 43]
+    assert next_seq == 44

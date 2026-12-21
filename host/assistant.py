@@ -158,9 +158,19 @@ def synthesize_piper(text: str, cfg: dict) -> bytes:
 
 
 def send_text(port, seq: int, text: str):
-    data = text.encode("utf-8")
-    for start in range(0, len(data), MAX_PAYLOAD):
-        send_frame(port, TEXT, seq, data[start:start + MAX_PAYLOAD])
+    """Send UTF-8 text in frames that each contain complete code points."""
+    chunk = bytearray()
+    for character in text:
+        encoded = character.encode("utf-8")
+        if len(encoded) > MAX_PAYLOAD:
+            raise ValueError("MAX_PAYLOAD is too small for a UTF-8 code point")
+        if chunk and len(chunk) + len(encoded) > MAX_PAYLOAD:
+            send_frame(port, TEXT, seq, bytes(chunk))
+            seq = (seq + 1) & 0xFFFF
+            chunk.clear()
+        chunk.extend(encoded)
+    if chunk:
+        send_frame(port, TEXT, seq, bytes(chunk))
         seq = (seq + 1) & 0xFFFF
     return seq
 
