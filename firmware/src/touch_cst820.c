@@ -1,5 +1,6 @@
 #include "touch_cst820.h"
 #include <stddef.h>
+#include <stdio.h>
 #include "board_v2.h"
 
 #include "hardware/gpio.h"
