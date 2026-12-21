@@ -6,6 +6,8 @@ loaded only when their corresponding pipeline stage is used.
 from __future__ import annotations
 
 import argparse
+from array import array
+import sys
 import io
 import json
 import logging
@@ -106,6 +108,32 @@ def ask_lm_studio(text: str, cfg: dict) -> str:
     return answer.strip()
 
 
+def resample_pcm16(pcm: bytes, source_rate: int, target_rate: int) -> bytes:
+    """Linear-resample mono little-endian PCM16 to the device sample rate."""
+    if len(pcm) % 2:
+        raise ValueError("PCM16 data must contain an even number of bytes")
+    if source_rate <= 0 or target_rate <= 0:
+        raise ValueError("sample rates must be positive")
+    if source_rate == target_rate or not pcm:
+        return pcm
+    samples = array("h")
+    samples.frombytes(pcm)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    output_count = max(1, round(len(samples) * target_rate / source_rate))
+    output = array("h")
+    for index in range(output_count):
+        position = index * source_rate / target_rate
+        left = min(int(position), len(samples) - 1)
+        right = min(left + 1, len(samples) - 1)
+        fraction = position - left
+        value = round(samples[left] + (samples[right] - samples[left]) * fraction)
+        output.append(max(-32768, min(32767, value)))
+    if sys.byteorder != "little":
+        output.byteswap()
+    return output.tobytes()
+
+
 def synthesize_piper(text: str, cfg: dict) -> bytes:
     """Ask Piper to write a WAV file, then return its mono PCM16 samples."""
     with tempfile.TemporaryDirectory(prefix="rp2350-piper-") as directory:
@@ -125,7 +153,8 @@ def synthesize_piper(text: str, cfg: dict) -> bytes:
         with wave.open(str(output_wav), "rb") as wav:
             if wav.getnchannels() != 1 or wav.getsampwidth() != 2:
                 raise RuntimeError("Piper output must be mono 16-bit PCM WAV")
-            return wav.readframes(wav.getnframes())
+            pcm = wav.readframes(wav.getnframes())
+            return resample_pcm16(pcm, wav.getframerate(), int(cfg["sample_rate"]))
 
 
 def send_text(port, seq: int, text: str):

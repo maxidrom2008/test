@@ -4,7 +4,7 @@ from host.protocol import (
     AUDIO_IN, HEADER, MAGIC, MAX_PAYLOAD, StreamDecoder,
     decode_frame, encode_frame,
 )
-from host.assistant import pcm_to_wav, send_audio
+from host.assistant import pcm_to_wav, resample_pcm16, send_audio
 
 
 def test_round_trip_binary_audio():
@@ -101,3 +101,15 @@ def test_send_audio_chunks_and_wraps_sequence():
     assert [f.sequence for f in frames] == [65535, 0]
     assert b"".join(f.payload for f in frames) == pcm
     assert next_seq == 1
+
+
+def test_resample_pcm16_changes_frame_count_and_preserves_format():
+    source = b"\x00\x00" * 22050
+    result = resample_pcm16(source, 22050, 16000)
+    assert len(result) == 16000 * 2
+    assert len(result) % 2 == 0
+
+
+def test_resample_pcm16_rejects_invalid_rate():
+    with pytest.raises(ValueError, match="positive"):
+        resample_pcm16(b"\x00\x00", 0, 16000)
