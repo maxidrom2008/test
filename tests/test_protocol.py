@@ -94,7 +94,7 @@ def test_send_audio_chunks_and_wraps_sequence():
     frames = []
     offset = 0
     while offset < len(port.data):
-        _, _, length = HEADER.unpack_from(port.data, offset)
+        _, _, _, length = HEADER.unpack_from(port.data, offset)
         size = HEADER.size + length
         frames.append(decode_frame(bytes(port.data[offset:offset + size])))
         offset += size
