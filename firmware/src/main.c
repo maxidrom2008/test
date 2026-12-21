@@ -25,11 +25,11 @@ int main(void)
     printf("\nRP2350 Voice Assistant — V2 hardware probe\n");
 
     if (!co5300_init()) {
-        printf("ERROR: CO5300 initialization failed.\\n");
+        printf("ERROR: CO5300 initialization failed.\n");
         while (true) tight_loop_contents();
     }
     co5300_fill(0x07E0); // solid green panel test
-    printf("DISPLAY: CO5300 initialized; green test frame sent.\\n");
+    printf("DISPLAY: CO5300 initialized; green test frame sent.\n");
 
     if (!cst820_init()) {
         printf("ERROR: CST820 did not acknowledge at I2C 0x15. Check board revision, wiring, reset and I2C bus.\n");
