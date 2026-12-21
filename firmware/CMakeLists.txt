@@ -16,12 +16,16 @@ pico_sdk_init()
 add_executable(voice_assistant
     src/main.c
     src/touch_cst820.c
+    src/co5300.c
 )
+
+pico_generate_pio_header(voice_assistant src/qspi_tx.pio)
 
 target_include_directories(voice_assistant PRIVATE src)
 target_link_libraries(voice_assistant
     pico_stdlib
     hardware_i2c
+    hardware_pio
 )
 
 pico_enable_stdio_usb(voice_assistant 1)
