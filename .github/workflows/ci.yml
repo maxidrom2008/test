@@ -26,14 +26,14 @@ jobs:
           ref: 2.2.0
           path: pico-sdk
           submodules: recursive
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - uses: carlobaldassi/github-action-pico-sdk@v1
-        with:
-          sdk-version: "2.2.0"
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
       - name: Configure
-        run: cmake -S firmware -B firmware/build -DPICO_SDK_PATH=$GITHUB_WORKSPACE/pico-sdk
+        env:
+          PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
+        run: cmake -S firmware -B firmware/build -G Ninja
       - name: Build
         run: cmake --build firmware/build --parallel
       - uses: actions/upload-artifact@v4
