@@ -2,8 +2,8 @@
  * V2 touch bring-up firmware.
  *
  * This diagnostic target validates USB CDC + the V2 CST820 touch path.
- * It intentionally does not initialize the AMOLED or ES8311 yet: V1 panel
- * init code is not safe to reuse for the V2 CO5300AF-05 panel.
+ * It initializes the V2 CO5300 panel, paints a solid test frame, and probes
+ * CST820 touch. ES8311 audio and USB packet transport are not implemented yet.
  */
 #include <stdio.h>
 #include "pico/stdlib.h"

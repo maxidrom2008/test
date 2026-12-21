@@ -1,4 +1,5 @@
 #include "co5300.h"
+#include <stddef.h>
 #include "board_v2.h"
 #include "hardware/gpio.h"
 #include "hardware/pio.h"

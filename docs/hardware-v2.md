@@ -24,7 +24,7 @@ Waveshare's first-party ESP32-S3 board repository has a separate V2 Arduino exam
 
 ## Display
 
-The Waveshare ESP32-S3 V2 Arduino example includes a CO5300 driver and a compact initialization sequence (sleep-out, SPI mode, 16-bit pixel format 0x55, display-on and brightness). The RP2350 requires its own QSPI/PIO transport and correct CO5300AF-05 panel configuration. The V1 SH8601 initialization must not be reused. No display driver is enabled in the current RP2350 firmware.
+The Waveshare ESP32-S3 V2 Arduino example includes a CO5300 driver and a compact initialization sequence (sleep-out, SPI mode, 16-bit pixel format 0x55, display-on and brightness). The RP2350 requires its own QSPI/PIO transport and correct CO5300AF-05 panel configuration. The V1 SH8601 initialization must not be reused. The current RP2350 diagnostic firmware now contains a first CO5300 QSPI init/fill implementation and paints a solid green test frame. It has not yet been validated on the physical V2 panel; treat it as a bring-up target, not a finished display/UI driver.
 
 ## Audio
 
