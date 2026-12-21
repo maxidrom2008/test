@@ -7,11 +7,19 @@
  */
 #include <stdio.h>
 #include "pico/stdlib.h"
+#include "hardware/gpio.h"
+#include "board_v2.h"
 #include "touch_cst820.h"
 
 int main(void)
 {
     stdio_init_all();
+
+    // The RP2350 1.8-inch board routes the panel rail through this enable.
+    // Keep it asserted during the V2 touch bring-up as well.
+    gpio_init(BOARD_LCD_PWR_EN);
+    gpio_set_dir(BOARD_LCD_PWR_EN, GPIO_OUT);
+    gpio_put(BOARD_LCD_PWR_EN, 1);
     sleep_ms(1200);
     printf("\nRP2350 Voice Assistant — V2 hardware probe\n");
 
