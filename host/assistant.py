@@ -16,9 +16,14 @@ from pathlib import Path
 
 try:
     from host.protocol import (
-    AUDIO_IN, AUDIO_OUT, EVENT, MAX_PAYLOAD, STATUS, TEXT,
-    HEADER, MAGIC, encode_frame,
-)
+        AUDIO_IN, AUDIO_OUT, EVENT, MAX_PAYLOAD, STATUS, TEXT,
+        HEADER, MAGIC, encode_frame,
+    )
+except ModuleNotFoundError:  # supports: python host/assistant.py
+    from protocol import (
+        AUDIO_IN, AUDIO_OUT, EVENT, MAX_PAYLOAD, STATUS, TEXT,
+        HEADER, MAGIC, encode_frame,
+    )
 
 EVENT_RECORD_START = 1
 EVENT_RECORD_STOP = 2
