@@ -31,10 +31,10 @@ LLM и Whisper работают на Windows, не на RP2350. Транспор
 - Зависимости: `host/requirements.txt`, dev-зависимости: `host/requirements-dev.txt`.
 - Пример конфигурации: `host/config.example.json`.
 - Основной pipeline: USB serial → faster-whisper → LM Studio API → Piper → PCM serial.
-- В работе: добавлен цикл переподключения USB serial и отдельная обработка idle timeout/disconnect; тесты добавлены, ожидают CI.
+- USB reconnect реализован: при потере порта сервис повторно открывает COM-порт с настраиваемой задержкой.
 - WAV/PCM преобразование и ресемплирование вывода Piper к 16 kHz PCM16 mono.
+- Добавлен ограничитель длительности записи (по умолчанию 60 секунд) и тесты ошибок LM Studio, Piper, Whisper; результат CI для этого изменения ожидается.
 - Тесты протокола и ресемплирования: `tests/test_protocol.py`.
-- Последнее исправление: текстовые сообщения разбиваются по UTF-8 code point, чтобы многобайтовый символ не разрезался между кадрами. Добавлен тест на кириллицу и emoji.
 
 ### Firmware / RP2350
 - Pico SDK CMake проект: `firmware/CMakeLists.txt`.
@@ -68,14 +68,14 @@ LLM и Whisper работают на Windows, не на RP2350. Транспор
 3. Удалено преждевременное описание из README. Commit: `22b89b7f7eb820753aac77ed781dfc24a0cc06ed`.
 4. Исправлена нарезка UTF-8 текста по границам символов и добавлен регрессионный тест. Commit: `b6102e3a8551175c3300f97723d8cb18107dd316`.
 5. Для commit `8a7b85b...` GitHub Actions завершился успешно (host tests + pico-sdk-build).
-6. Для текущего HEAD `321f57bd913dd1988f147f5d4a4dc97e825b2cfc` проверен CI run [50880482222](https://github.com/maxidrom2008/test/actions/runs/50880482222): оба job и все шаги успешны. Создан artifact `rp2350-v2-touch-probe-uf2` (30 490 байт, не истёк); это диагностическая probe-прошивка, не полный голосовой ассистент. Сам UF2 ещё не скачан и не проверен по содержимому.
-
-7. Для commit `7c0e949778b2eaf9cd385699e56d81d019eda844` CI run [50968972687](https://github.com/maxidrom2008/test/actions/runs/50968972687) завершился успешно: `host-tests` и `pico-sdk-build` — success. В build job выполнены Configure, Build и upload-artifact. Наличие артефакта отмечено; его содержимое ещё не скачано/не проверено.
+6. Для commit `7c0e949778b2eaf9cd385699e56d81d019eda844` CI run [50968972687](https://github.com/maxidrom2008/test/actions/runs/50968972687) завершился успешно: оба job.
+7. Для commit `71e7362d55f10ba7f6eb29a163a22bb9832d6df0` CI run [50975808470](https://github.com/maxidrom2008/test/actions/runs/50975808470) завершился успешно: оба job.
+8. Для commit `522a7a70cab2906c390f067bf6dbb779f8d9b847` CI run [50977625232](https://github.com/maxidrom2008/test/actions/runs/50977625232) завершился успешно: host-tests и pico-sdk-build. USB reconnect и idle timeout/disconnect tests прошли.
 
 ## Следующие задачи (в порядке приоритета)
 
-1. Проверка serial read timeout и восстановления после частичного кадра завершена на уровне host unit tests: read_exact выдаёт TimeoutError при пустом чтении, тестовый порт сохраняет границы чтений и корректно моделирует timeout. CI run [50968972687](https://github.com/maxidrom2008/test/actions/runs/50968972687) — success: host-tests и pico-sdk-build. Commit: `7c0e949778b2eaf9cd385699e56d81d019eda844`. Для commit `71e7362d55f10ba7f6eb29a163a22bb9832d6df0` CI run [50975808470](https://github.com/maxidrom2008/test/actions/runs/50975808470) также завершился успешно: оба job прошли. Проверка reconnect и обработки ошибок сервисов продолжается.
-2. Добавить проверку содержимого UF2 artifact (не путать наличие артефакта с аппаратной проверкой).
+1. Проверить новый набор тестов обработки ошибок LM Studio/Piper/Whisper и лимит аудиобуфера после CI.
+2. Проверить содержимое UF2 artifact (не путать наличие артефакта с аппаратной проверкой).
 3. Реализовать на firmware надёжный USB CDC framed transport: приём команд, потоковые AUDIO_IN/AUDIO_OUT кадры, sequence/length/checksum validation, буферизация и backpressure.
 4. Реализовать аудио на RP2350: определить по схеме и подтверждённым источникам pin mapping, настроить I2S/PIO/DMA и ES8311, запись микрофона и playback. Не угадывать пины/регистры.
 5. Доработать CO5300 QSPI драйвер для RP2350 V2 и проверить compile-time интерфейсы; отдельно задокументировать все неизвестные аппаратные детали.

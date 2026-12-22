@@ -32,6 +32,25 @@ EVENT_RECORD_START = 1
 EVENT_RECORD_STOP = 2
 
 
+class RecordingTooLongError(ValueError):
+    """Raised when incoming audio exceeds the configured recording limit."""
+
+
+def append_recording_audio(buffer: bytearray, payload: bytes, cfg: dict):
+    """Append PCM16 audio without allowing an unbounded recording buffer."""
+    sample_rate = int(cfg["sample_rate"])
+    max_seconds = float(cfg.get("max_recording_seconds", 60))
+    if sample_rate <= 0 or max_seconds <= 0:
+        raise ValueError("sample_rate and max_recording_seconds must be positive")
+    max_bytes = int(sample_rate * 2 * max_seconds)
+    if len(buffer) + len(payload) > max_bytes:
+        buffer.clear()
+        raise RecordingTooLongError(
+            f"recording exceeds configured limit of {max_seconds:g} seconds"
+        )
+    buffer.extend(payload)
+
+
 def read_exact(port, count: int) -> bytes:
     """Read exactly count bytes or fail when the serial port times out."""
     if count < 0:
@@ -119,7 +138,10 @@ def ask_lm_studio(text: str, cfg: dict) -> str:
     }
     response = requests.post(url, json=payload, timeout=180)
     response.raise_for_status()
-    answer = response.json()["choices"][0]["message"]["content"]
+    try:
+        answer = response.json()["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise RuntimeError("LM Studio returned an invalid chat completion") from exc
     if not isinstance(answer, str) or not answer.strip():
         raise RuntimeError("LM Studio returned an empty assistant response")
     return answer.strip()
@@ -241,15 +263,19 @@ def run_device_session(port, model, cfg):
                     send_frame(port, STATUS, seq, "Готово".encode())
                     seq = (seq + 1) & 0xFFFF
                 except Exception:
-                    # A lost USB port is a session failure, not a model/TTS
-                    # error. Let the outer reconnect loop reopen the device.
                     if not getattr(port, "is_open", True):
                         raise ConnectionError("USB serial port was disconnected")
                     logging.exception("Conversation pipeline failed")
                     send_frame(port, STATUS, seq, "Ошибка обработки — смотри лог ПК".encode())
                     seq = (seq + 1) & 0xFFFF
         elif packet_type == AUDIO_IN and recording:
-            audio_buffer.extend(payload)
+            try:
+                append_recording_audio(audio_buffer, payload, cfg)
+            except RecordingTooLongError:
+                recording = False
+                logging.warning("Recording stopped: configured duration limit exceeded")
+                send_frame(port, STATUS, seq, "Запись слишком длинная".encode())
+                seq = (seq + 1) & 0xFFFF
 
 
 def main():
