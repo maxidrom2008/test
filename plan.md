@@ -69,9 +69,11 @@ LLM и Whisper работают на Windows, не на RP2350. Транспор
 5. Для commit `8a7b85b...` GitHub Actions завершился успешно (host tests + pico-sdk-build).
 6. Для текущего HEAD `321f57bd913dd1988f147f5d4a4dc97e825b2cfc` проверен CI run [50880482222](https://github.com/maxidrom2008/test/actions/runs/50880482222): оба job и все шаги успешны. Создан artifact `rp2350-v2-touch-probe-uf2` (30 490 байт, не истёк); это диагностическая probe-прошивка, не полный голосовой ассистент. Сам UF2 ещё не скачан и не проверен по содержимому.
 
+7. Для commit `7c0e949778b2eaf9cd385699e56d81d019eda844` CI run [50968972687](https://github.com/maxidrom2008/test/actions/runs/50968972687) завершился успешно: `host-tests` и `pico-sdk-build` — success. В build job выполнены Configure, Build и upload-artifact. Наличие артефакта отмечено; его содержимое ещё не скачано/не проверено.
+
 ## Следующие задачи (в порядке приоритета)
 
-1. Проверить host pipeline: serial framing, таймауты/переподключение, обработка ошибок LM Studio/Piper/Whisper, конфигурация и тесты без физической платы. Бесконечное ожидание в serial read заменено явным TimeoutError. Первый CI выявил ошибку в тестовом fixture; строка packet type исправлена на реальный байт 0x02. Ожидается повторный CI.
+1. Проверка serial read timeout и восстановления после частичного кадра завершена на уровне host unit tests: read_exact выдаёт TimeoutError при пустом чтении, тестовый порт сохраняет границы чтений и корректно моделирует timeout. CI run [50968972687](https://github.com/maxidrom2008/test/actions/runs/50968972687) — success: host-tests и pico-sdk-build. Commit: `7c0e949778b2eaf9cd385699e56d81d019eda844`. Более широкий аудит host pipeline (reconnect и ошибки Whisper/LM Studio/Piper) остаётся открытым.
 2. Добавить проверку содержимого UF2 artifact (не путать наличие артефакта с аппаратной проверкой).
 3. Реализовать на firmware надёжный USB CDC framed transport: приём команд, потоковые AUDIO_IN/AUDIO_OUT кадры, sequence/length/checksum validation, буферизация и backpressure.
 4. Реализовать аудио на RP2350: определить по схеме и подтверждённым источникам pin mapping, настроить I2S/PIO/DMA и ES8311, запись микрофона и playback. Не угадывать пины/регистры.
