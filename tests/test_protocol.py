@@ -144,15 +144,16 @@ class TimeoutPort:
         self.pending = bytearray()
 
     def read(self, count):
-        while not self.pending:
+        if not self.pending:
             try:
                 self.pending.extend(next(self.chunks))
             except StopIteration:
                 return b""
+            if not self.pending:
+                return b""
         result = bytes(self.pending[:count])
         del self.pending[:count]
         return result
-
 
 def test_read_exact_raises_on_serial_timeout():
     port = TimeoutPort([b"V", b"A", b""])
