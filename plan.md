@@ -1,98 +1,32 @@
 # План работ и текущее состояние
 
-> Этот файл — основной журнал передачи контекста между чатами. Перед продолжением работ прочитать его и последние коммиты. После каждого завершённого этапа обновлять разделы «Выполнено» и «Следующие задачи», указывать commit SHA и результат CI. Не отмечать задачу выполненной без проверяемого результата.
-
 ## Цель
+Waveshare RP2350-Touch-AMOLED-1.8 V2: USB CDC PCM16 mono 16 kHz → Windows faster-whisper → LM Studio → Piper → PCM playback via ES8311. UI: CO5300AF-05 + CST820.
 
-Собрать голосового ассистента на **Waveshare RP2350-Touch-AMOLED-1.8 V2**, подключённой по USB к Windows PC:
-- плата записывает звук с микрофона и передаёт PCM по USB CDC;
-- Windows выполняет распознавание через faster-whisper;
-- текст отправляется в локальный LM Studio через OpenAI-compatible API;
-- ответ озвучивается Piper;
-- PCM возвращается на плату и воспроизводится через аудиотракт ES8311;
-- AMOLED показывает состояние и текст, CST820 обеспечивает управление касанием.
+## Подтверждено пользователем
+- Плата V2: CO5300AF-05, CST820, QSPI, 368×448.
+- Исправленный UF2 загружается; экран показывает зелёный кадр.
+- Справа есть вертикальная полоса более тёмного зелёного оттенка. Причина пока не определена; не подбирать смещение наугад.
 
-LLM и Whisper работают на Windows, не на RP2350. Транспорт — USB CDC serial, не USB Audio Class.
+## Реализовано
+- Host pipeline and Python framing codec in host/.
+- C incremental frame parser and native tests.
+- RP2350 diagnostic firmware: CO5300 init/fill, CST820 polling, USB CDC logs.
+- Новый диагностический режим: 8 вертикальных RGB565 полос и жёлтая метка последних 8 колонок справа; касание переключает сплошной цвет (красный/синий/белый/чёрный/зелёный) и выводит координаты. Это помогает локализовать геометрию, не исправляя offset вслепую.
 
-## Подтверждённое оборудование
+## Не завершено
+1. Подтвердить точный V2 GPIO mapping LCD/touch/audio по RP2350 V2 источникам.
+2. Уточнить CO5300 column/row offset и QSPI timing; проверить паттерн на физической плате.
+3. Подтвердить CST820 ID, down/move/up, ориентацию и debounce на плате.
+4. Подключить C parser к USB CDC RX/TX, sequence/CRC validation, buffering и flow control.
+5. Подтвердить ES8311 I2C address/config, I2S clocks, PA enable и PIO/DMA routing.
+6. Реализовать audio capture/playback ring buffers.
+7. Добавить текстовый UI после стабилизации рендеринга.
+8. End-to-end Windows integration and soak tests.
 
-По данным пользователя для V2:
-- AMOLED 1.8", 368 × 448, CO5300AF-05, QSPI;
-- сенсор CST820;
-- ссылка на страницу Waveshare: https://www.waveshare.com/wiki/RP2350-Touch-AMOLED-1.8
-
-Важно: многие доступные материалы Waveshare для RP2350 относятся к V1 (SH8601 + FT3168). Не переносить V1-драйверы на V2. Примеры CO5300/CST820 для ESP32-S3 могут служить только справкой по контроллерам, но не подтверждают правильность RP2350 pin map или QSPI реализации.
-
-## Что уже подготовлено
-
-### Windows / host
-- Python bridge: `host/assistant.py`.
-- Общий формат кадров и декодер: `host/protocol.py`.
-- Зависимости: `host/requirements.txt`, dev-зависимости: `host/requirements-dev.txt`.
-- Пример конфигурации: `host/config.example.json`.
-- Основной pipeline: USB serial → faster-whisper → LM Studio API → Piper → PCM serial.
-- USB reconnect реализован: при потере порта сервис повторно открывает COM-порт с настраиваемой задержкой.
-- WAV/PCM преобразование и ресемплирование вывода Piper к 16 kHz PCM16 mono.
-- Добавлен ограничитель длительности записи (по умолчанию 60 секунд) и тесты ошибок LM Studio, Piper, Whisper. Первый CI выявил неверно экранированные байтовые литералы в тестах; исправление `1a50603c69e66e425d063b063dfaea8ce8a14fe1` прошло повторный CI (run [51083540815](https://github.com/maxidrom2008/test/actions/runs/51083540815), оба job успешно).
-- Тесты протокола и ресемплирования: `tests/test_protocol.py`.
-
-### Firmware / RP2350
-- Pico SDK CMake проект: `firmware/CMakeLists.txt`.
-- Основной файл: `firmware/src/main.c`.
-- Предварительные определения платы: `firmware/src/board_v2.h`.
-- Экспериментальный CST820: `firmware/src/touch_cst820.c/.h`.
-- Экспериментальный QSPI PIO и CO5300: `firmware/src/qspi_tx.pio`, `firmware/src/co5300.c/.h`.
-- Ранее исправлен путь к PIO source в CMake: используется абсолютный путь через `CMAKE_CURRENT_LIST_DIR`.
-
-### CI / репозиторий
-- GitHub Actions: `.github/workflows/ci.yml`.
-- Два job: Windows host tests и Pico SDK firmware build.
-- Репозиторий: https://github.com/maxidrom2008/test
-- В корневом README убрано преждевременное описание проекта; сейчас там только краткая пометка Work in progress.
-
-## Что НЕ готово / не подтверждено
-
-- Firmware пока не реализует полный двусторонний USB framed audio transport.
-- Не завершены запись микрофона и воспроизведение через I2S/ES8311.
-- CO5300 QSPI драйвер экспериментальный; правильность PIO timing/команд на RP2350 V2 не подтверждена.
-- CST820 драйвер экспериментальный; ID, регистры и координатный формат не подтверждены на физической V2.
-- GPIO pin map в `board_v2.h` предварительный, не считать его окончательно проверенным.
-- UI дисплея пока не полноценный: статус, текст распознавания/ответа и ошибки нужно реализовать.
-- Полный end-to-end цикл Windows ↔ firmware не протестирован.
-- Наличие успешной компиляции не означает, что дисплей, touch или аудио заработают на реальной плате.
-
-## Выполнено
-
-9. Исправлены байтовые литералы тестовых PCM-фикстур. Commit: `1a50603c69e66e425d063b063dfaea8ce8a14fe1`; CI run [51083540815](https://github.com/maxidrom2008/test/actions/runs/51083540815) — host-tests и pico-sdk-build успешно.
-
-1. Создана базовая структура host/firmware/docs/tests и CI.
-2. Исправлен путь к `qspi_tx.pio` для генерации PIO header. Commit: `8a7b85ba3f156e23a30faa87f79adb31b1377720`.
-3. Удалено преждевременное описание из README. Commit: `22b89b7f7eb820753aac77ed781dfc24a0cc06ed`.
-4. Исправлена нарезка UTF-8 текста по границам символов и добавлен регрессионный тест. Commit: `b6102e3a8551175c3300f97723d8cb18107dd316`.
-5. Для commit `8a7b85b...` GitHub Actions завершился успешно (host tests + pico-sdk-build).
-6. Для commit `7c0e949778b2eaf9cd385699e56d81d019eda844` CI run [50968972687](https://github.com/maxidrom2008/test/actions/runs/50968972687) завершился успешно: оба job.
-7. Для commit `71e7362d55f10ba7f6eb29a163a22bb9832d6df0` CI run [50975808470](https://github.com/maxidrom2008/test/actions/runs/50975808470) завершился успешно: оба job.
-8. Для commit `522a7a70cab2906c390f067bf6dbb779f8d9b847` CI run [50977625232](https://github.com/maxidrom2008/test/actions/runs/50977625232) завершился успешно: host-tests и pico-sdk-build. USB reconnect и idle timeout/disconnect tests прошли.
-
-## Следующие задачи (в порядке приоритета)
-
-1. [x] Проверить набор тестов обработки ошибок LM Studio/Piper/Whisper и лимит аудиобуфера: CI run [51083540815](https://github.com/maxidrom2008/test/actions/runs/51083540815) успешно.
-2. Проверить содержимое UF2 artifact (не путать наличие артефакта с аппаратной проверкой).
-3. Реализовать и протестировать независимый C-парсер USB CDC кадров; затем подключить его к USB CDC transport, добавить sequence/CRC validation, буферизацию и backpressure.
-4. Реализовать аудио на RP2350: определить по схеме и подтверждённым источникам pin mapping, настроить I2S/PIO/DMA и ES8311, запись микрофона и playback. Не угадывать пины/регистры.
-5. Доработать CO5300 QSPI драйвер для RP2350 V2 и проверить compile-time интерфейсы; отдельно задокументировать все неизвестные аппаратные детали.
-6. Завершить CST820 драйвер по подтверждённой документации/схеме, добавить обработку касания и debounce.
-7. Реализовать экран состояний и вывод короткого текста/ошибок.
-8. Добавить host unit/integration tests, CI build и сборку UF2 artifact.
-9. Только после завершения программной части и наличия UF2 попросить пользователя подключить плату для аппаратной проверки. Не просить его делать промежуточные проверки по одному шагу.
-
-## Правила работы и обновления этого файла
-
-- После каждого завершённого исправления/этапа обновлять этот файл в том же коммите или отдельным немедленным коммитом.
-- Для каждой выполненной задачи записывать: что изменено, как проверено, CI run URL/результат, commit SHA.
-- Не переносить задачу в «Выполнено», если тест только запущен или аппаратная часть не проверена.
-- Если CI падает: изучить конкретный job log, исправить причину, добавить регрессионный тест при возможности, запустить CI повторно.
-- При изменении Git tree обязательно указывать `base_tree_sha`, чтобы не потерять остальные файлы; обновлять branch ref с `expected_sha`.
-- Не заявлять, что V2 дисплей/touch/audio работают, пока не было аппаратной проверки на этой ревизии.
-- Не просить пользователя подключать плату до завершения host + firmware software этапов и проверки UF2 artifact.
-- При старте нового чата: прочитать этот файл, проверить текущий HEAD и последний CI, затем продолжать с первого незавершённого пункта.
+## Ограничения
+- Не переносить V1 SH8601/FT3168 код на V2.
+- ESP32-S3 V2 источники подтверждают controller register reference, но не RP2350 pin assignments.
+- Не выдавать compile success за hardware success.
+- Не просить промежуточную аппаратную проверку до завершения software этапа.
+- Для Git updates: base_tree_sha, parent SHA, expected_sha; never force.
