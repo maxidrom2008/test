@@ -13,6 +13,7 @@ import json
 import logging
 import subprocess
 import tempfile
+import time
 import wave
 from pathlib import Path
 
@@ -61,6 +62,16 @@ def read_frame(port):
         logging.warning("Rejecting oversized frame: %d", length)
         return None
     return packet_type, seq, read_exact(port, length)
+
+
+def read_device_frame(port):
+    """Return a frame, None on an idle timeout, or fail on a lost USB port."""
+    try:
+        return read_frame(port)
+    except TimeoutError:
+        if not getattr(port, "is_open", True):
+            raise ConnectionError("USB serial port was disconnected")
+        return None
 
 
 def send_frame(port, packet_type: int, seq: int, payload: bytes):
@@ -191,6 +202,56 @@ def send_audio(port, seq: int, pcm: bytes):
     return seq
 
 
+def run_device_session(port, model, cfg):
+    """Process device packets until the serial transport is disconnected."""
+    seq = 0
+    audio_buffer = bytearray()
+    recording = False
+    logging.info("Waiting for device packets")
+    while True:
+        frame = read_device_frame(port)
+        if frame is None:
+            continue
+        packet_type, _, payload = frame
+        if packet_type == EVENT and payload:
+            event = payload[0]
+            if event == EVENT_RECORD_START:
+                audio_buffer.clear()
+                recording = True
+                logging.info("Recording started")
+                send_frame(port, STATUS, seq, "Слушаю…".encode())
+                seq = (seq + 1) & 0xFFFF
+            elif event == EVENT_RECORD_STOP:
+                recording = False
+                logging.info("Recording stopped; %d bytes", len(audio_buffer))
+                if not audio_buffer:
+                    continue
+                try:
+                    recognized = transcribe(model, bytes(audio_buffer), cfg)
+                    if not recognized:
+                        send_frame(port, STATUS, seq, "Не расслышал речь".encode())
+                        seq = (seq + 1) & 0xFFFF
+                        continue
+                    logging.info("Recognized: %s", recognized)
+                    seq = send_text(port, seq, recognized)
+                    answer = ask_lm_studio(recognized, cfg)
+                    logging.info("Assistant: %s", answer)
+                    seq = send_text(port, seq, answer)
+                    seq = send_audio(port, seq, synthesize_piper(answer, cfg))
+                    send_frame(port, STATUS, seq, "Готово".encode())
+                    seq = (seq + 1) & 0xFFFF
+                except Exception:
+                    # A lost USB port is a session failure, not a model/TTS
+                    # error. Let the outer reconnect loop reopen the device.
+                    if not getattr(port, "is_open", True):
+                        raise ConnectionError("USB serial port was disconnected")
+                    logging.exception("Conversation pipeline failed")
+                    send_frame(port, STATUS, seq, "Ошибка обработки — смотри лог ПК".encode())
+                    seq = (seq + 1) & 0xFFFF
+        elif packet_type == AUDIO_IN and recording:
+            audio_buffer.extend(payload)
+
+
 def main():
     import serial
     from faster_whisper import WhisperModel
@@ -206,57 +267,22 @@ def main():
         cfg["whisper_model"], device=cfg.get("whisper_device", "cpu"),
         compute_type=cfg.get("whisper_compute_type", "int8"),
     )
-    seq = 0
-    audio_buffer = bytearray()
-    recording = False
-    logging.info("Opening %s", cfg["serial_port"])
+    port_name = cfg["serial_port"]
+    baud = int(cfg.get("serial_baud", 115200))
+    reconnect_delay = max(0.1, float(cfg.get("serial_reconnect_delay", 2.0)))
+    logging.info("Connecting to %s", port_name)
 
-    with serial.Serial(cfg["serial_port"], int(cfg.get("serial_baud", 115200)), timeout=0.25) as port:
-        logging.info("Waiting for device packets")
-        while True:
-            try:
-                frame = read_frame(port)
-            except TimeoutError:
-                # USB CDC is idle between packets; retry without spinning forever
-                # inside read_exact(). A partial frame is discarded and the next
-                # read_frame() resynchronizes on the VA magic bytes.
-                continue
-            if frame is None:
-                continue
-            packet_type, _, payload = frame
-            if packet_type == EVENT and payload:
-                event = payload[0]
-                if event == EVENT_RECORD_START:
-                    audio_buffer.clear()
-                    recording = True
-                    logging.info("Recording started")
-                    send_frame(port, STATUS, seq, "Слушаю…".encode())
-                    seq = (seq + 1) & 0xFFFF
-                elif event == EVENT_RECORD_STOP:
-                    recording = False
-                    logging.info("Recording stopped; %d bytes", len(audio_buffer))
-                    if not audio_buffer:
-                        continue
-                    try:
-                        recognized = transcribe(model, bytes(audio_buffer), cfg)
-                        if not recognized:
-                            send_frame(port, STATUS, seq, "Не расслышал речь".encode())
-                            seq = (seq + 1) & 0xFFFF
-                            continue
-                        logging.info("Recognized: %s", recognized)
-                        seq = send_text(port, seq, recognized)
-                        answer = ask_lm_studio(recognized, cfg)
-                        logging.info("Assistant: %s", answer)
-                        seq = send_text(port, seq, answer)
-                        seq = send_audio(port, seq, synthesize_piper(answer, cfg))
-                        send_frame(port, STATUS, seq, "Готово".encode())
-                        seq = (seq + 1) & 0xFFFF
-                    except Exception:
-                        logging.exception("Conversation pipeline failed")
-                        send_frame(port, STATUS, seq, "Ошибка обработки — смотри лог ПК".encode())
-                        seq = (seq + 1) & 0xFFFF
-            elif packet_type == AUDIO_IN and recording:
-                audio_buffer.extend(payload)
+    while True:
+        try:
+            with serial.Serial(port_name, baud, timeout=0.25) as port:
+                logging.info("USB serial connected on %s", port_name)
+                run_device_session(port, model, cfg)
+        except (serial.SerialException, OSError, ConnectionError) as exc:
+            logging.warning(
+                "USB serial connection lost (%s); retrying in %.1f seconds",
+                exc, reconnect_delay,
+            )
+            time.sleep(reconnect_delay)
 
 
 if __name__ == "__main__":

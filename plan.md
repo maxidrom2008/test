@@ -31,6 +31,7 @@ LLM и Whisper работают на Windows, не на RP2350. Транспор
 - Зависимости: `host/requirements.txt`, dev-зависимости: `host/requirements-dev.txt`.
 - Пример конфигурации: `host/config.example.json`.
 - Основной pipeline: USB serial → faster-whisper → LM Studio API → Piper → PCM serial.
+- В работе: добавлен цикл переподключения USB serial и отдельная обработка idle timeout/disconnect; тесты добавлены, ожидают CI.
 - WAV/PCM преобразование и ресемплирование вывода Piper к 16 kHz PCM16 mono.
 - Тесты протокола и ресемплирования: `tests/test_protocol.py`.
 - Последнее исправление: текстовые сообщения разбиваются по UTF-8 code point, чтобы многобайтовый символ не разрезался между кадрами. Добавлен тест на кириллицу и emoji.
@@ -73,7 +74,7 @@ LLM и Whisper работают на Windows, не на RP2350. Транспор
 
 ## Следующие задачи (в порядке приоритета)
 
-1. Проверка serial read timeout и восстановления после частичного кадра завершена на уровне host unit tests: read_exact выдаёт TimeoutError при пустом чтении, тестовый порт сохраняет границы чтений и корректно моделирует timeout. CI run [50968972687](https://github.com/maxidrom2008/test/actions/runs/50968972687) — success: host-tests и pico-sdk-build. Commit: `7c0e949778b2eaf9cd385699e56d81d019eda844`. Более широкий аудит host pipeline (reconnect и ошибки Whisper/LM Studio/Piper) остаётся открытым.
+1. Проверка serial read timeout и восстановления после частичного кадра завершена на уровне host unit tests: read_exact выдаёт TimeoutError при пустом чтении, тестовый порт сохраняет границы чтений и корректно моделирует timeout. CI run [50968972687](https://github.com/maxidrom2008/test/actions/runs/50968972687) — success: host-tests и pico-sdk-build. Commit: `7c0e949778b2eaf9cd385699e56d81d019eda844`. Для commit `71e7362d55f10ba7f6eb29a163a22bb9832d6df0` CI run [50975808470](https://github.com/maxidrom2008/test/actions/runs/50975808470) также завершился успешно: оба job прошли. Проверка reconnect и обработки ошибок сервисов продолжается.
 2. Добавить проверку содержимого UF2 artifact (не путать наличие артефакта с аппаратной проверкой).
 3. Реализовать на firmware надёжный USB CDC framed transport: приём команд, потоковые AUDIO_IN/AUDIO_OUT кадры, sequence/length/checksum validation, буферизация и backpressure.
 4. Реализовать аудио на RP2350: определить по схеме и подтверждённым источникам pin mapping, настроить I2S/PIO/DMA и ES8311, запись микрофона и playback. Не угадывать пины/регистры.

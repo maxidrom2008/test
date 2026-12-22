@@ -4,7 +4,10 @@ from host.protocol import (
     AUDIO_IN, HEADER, MAGIC, MAX_PAYLOAD, TEXT, StreamDecoder,
     decode_frame, encode_frame,
 )
-from host.assistant import pcm_to_wav, read_exact, read_frame, resample_pcm16, send_audio, send_text
+from host.assistant import (
+    pcm_to_wav, read_device_frame, read_exact, read_frame,
+    resample_pcm16, send_audio, send_text,
+)
 
 
 def test_round_trip_binary_audio():
@@ -169,3 +172,17 @@ def test_read_frame_can_recover_after_partial_frame_timeout():
     with pytest.raises(TimeoutError):
         read_frame(port)
     assert read_frame(port) == (AUDIO_IN, 17, b"pcm")
+
+
+
+def test_read_device_frame_returns_none_for_idle_open_port():
+    port = TimeoutPort([b""])
+    port.is_open = True
+    assert read_device_frame(port) is None
+
+
+def test_read_device_frame_raises_when_port_is_disconnected():
+    port = TimeoutPort([b""])
+    port.is_open = False
+    with pytest.raises(ConnectionError, match="disconnected"):
+        read_device_frame(port)
