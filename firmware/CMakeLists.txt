@@ -15,6 +15,7 @@ pico_sdk_init()
 
 add_executable(voice_assistant
     src/main.c
+    src/va_protocol.c
     src/touch_cst820.c
     src/co5300.c
 )
