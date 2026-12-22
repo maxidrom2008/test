@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.13)
 
+# Select RP2350 before importing the SDK so UF2 metadata targets RP2350 ARM-S.
+set(PICO_BOARD pico2 CACHE STRING "Board type")
+set(PICO_PLATFORM rp2350 CACHE STRING "Pico SDK platform")
+
 if (NOT DEFINED ENV{PICO_SDK_PATH})
     message(FATAL_ERROR "Set PICO_SDK_PATH to your Raspberry Pi Pico SDK checkout")
 endif()
@@ -8,8 +12,6 @@ include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
 project(rp2350_voice_assistant C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
-
-set(PICO_BOARD pico2 CACHE STRING "Board type")
 
 pico_sdk_init()
 

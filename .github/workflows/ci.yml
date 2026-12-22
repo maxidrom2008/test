@@ -46,7 +46,7 @@ jobs:
       - name: Configure
         env:
           PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
-        run: cmake -S firmware -B firmware/build -G Ninja
+        run: cmake -S firmware -B firmware/build -G Ninja -DPICO_BOARD=pico2 -DPICO_PLATFORM=rp2350
       - name: Build
         run: cmake --build firmware/build --parallel
       - uses: actions/upload-artifact@v4
