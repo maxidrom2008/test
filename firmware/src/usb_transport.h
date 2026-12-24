@@ -11,6 +11,7 @@
 void va_usb_transport_init(void);
 void va_usb_transport_task(void);
 bool va_usb_send_event(uint8_t event);
+bool va_usb_send_audio_in(const uint8_t *pcm16_le, size_t length);
 bool va_usb_send_status(const char *text);
 size_t va_usb_audio_read(uint8_t *destination, size_t capacity);
 size_t va_usb_audio_available(void);

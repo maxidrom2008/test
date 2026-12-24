@@ -130,6 +130,22 @@ void va_usb_transport_task(void)
     }
 }
 
+bool va_usb_send_audio_in(const uint8_t *pcm16_le, size_t length)
+{
+    size_t offset = 0;
+    if ((pcm16_le == NULL && length != 0u) || (length & 1u) != 0u)
+        return false;
+    while (offset < length) {
+        size_t chunk = length - offset;
+        if (chunk > VA_MAX_PAYLOAD)
+            chunk = VA_MAX_PAYLOAD;
+        if (!send_frame(VA_PACKET_AUDIO_IN, pcm16_le + offset, chunk))
+            return false;
+        offset += chunk;
+    }
+    return true;
+}
+
 bool va_usb_send_event(uint8_t event)
 {
     return send_frame(VA_PACKET_EVENT, &event, 1u);

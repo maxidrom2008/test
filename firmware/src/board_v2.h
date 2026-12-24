@@ -32,3 +32,12 @@
 #define BOARD_LCD_X_OFFSET  16  /* V2 CO5300 example uses 16-column GRAM gap */
 #define BOARD_LCD_WIDTH     368
 #define BOARD_LCD_HEIGHT    448
+
+/* Provisional RP2350 audio net map; V2 audio revision still requires confirmation. */
+#define BOARD_CODEC_ADDR    0x18
+#define BOARD_AUDIO_PA_EN   19
+#define BOARD_AUDIO_DOUT    20
+#define BOARD_AUDIO_DIN     21
+#define BOARD_AUDIO_MCLK    22
+#define BOARD_AUDIO_LRCLK   23
+#define BOARD_AUDIO_BCLK    24
