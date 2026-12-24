@@ -6,27 +6,31 @@ Waveshare RP2350-Touch-AMOLED-1.8 V2: USB CDC PCM16 mono 16 kHz → Windows fast
 ## Подтверждено пользователем
 - Плата V2: CO5300AF-05, CST820, QSPI, 368×448.
 - Исправленный UF2 загружается; экран показывает зелёный кадр.
-- Справа есть вертикальная полоса более тёмного зелёного оттенка. Причина пока не определена; не подбирать смещение наугад.
+- Справа есть вертикальная полоса более тёмного зелёного оттенка. Причина пока не определена.
 
-## Реализовано
-- Host pipeline and Python framing codec in host/.
+## Реализовано в репозитории
+- Windows host pipeline: serial framing, faster-whisper, LM Studio, Piper, reconnect and bounded recording.
+- Python framing codec and tests.
 - C incremental frame parser and native tests.
-- RP2350 diagnostic firmware: CO5300 init/fill, CST820 polling, USB CDC logs.
-- Новый диагностический режим: 8 вертикальных RGB565 полос и жёлтая метка последних 8 колонок справа; касание переключает сплошной цвет (красный/синий/белый/чёрный/зелёный) и выводит координаты. Это помогает локализовать геометрию, не исправляя offset вслепую.
+- USB CDC binary framing transport integrated into firmware; no text logs are sent over the binary endpoint.
+- Device sends EVENT start/stop when touch toggles the recording state.
+- Device accepts TEXT, STATUS and AUDIO_OUT frames; PCM16 output is buffered in a bounded 32 KiB ring for the future codec/DMA stage.
+- Experimental CO5300 init/fill/color pattern and CST820 polling.
 
 ## Не завершено
-1. Подтвердить точный V2 GPIO mapping LCD/touch/audio по RP2350 V2 источникам.
-2. Уточнить CO5300 column/row offset и QSPI timing; проверить паттерн на физической плате.
-3. Подтвердить CST820 ID, down/move/up, ориентацию и debounce на плате.
-4. Подключить C parser к USB CDC RX/TX, sequence/CRC validation, buffering и flow control.
-5. Подтвердить ES8311 I2C address/config, I2S clocks, PA enable и PIO/DMA routing.
-6. Реализовать audio capture/playback ring buffers.
-7. Добавить текстовый UI после стабилизации рендеринга.
-8. End-to-end Windows integration and soak tests.
+1. Confirm exact V2 RP2350 GPIO mapping from vendor sources.
+2. Validate CO5300 QSPI electrical protocol, panel offsets and timing on hardware.
+3. Validate CST820 ID, press/release behavior, orientation and debounce.
+4. Add PCM microphone capture and AUDIO_IN streaming.
+5. Verify ES8311 address/configuration, I2S clocks, amplifier routing and DMA.
+6. Consume AUDIO_OUT ring via ES8311 playback; add backpressure/flow control.
+7. Render text/status on display after the panel driver is stable.
+8. End-to-end Windows integration and long-duration soak tests.
 
-## Ограничения
-- Не переносить V1 SH8601/FT3168 код на V2.
-- ESP32-S3 V2 источники подтверждают controller register reference, но не RP2350 pin assignments.
-- Не выдавать compile success за hardware success.
-- Не просить промежуточную аппаратную проверку до завершения software этапа.
-- Для Git updates: base_tree_sha, parent SHA, expected_sha; never force.
+## Known limitations
+- Touch currently emits start/stop control events but does not yet capture microphone PCM; therefore the Windows ASR/LLM/TTS chain cannot complete end-to-end.
+- AUDIO_OUT is buffered but not played until ES8311/I2S is implemented.
+- GPIO mapping remains provisional; V1 SH8601/FT3168 sources must not be copied to V2.
+- A successful CI build is not proof of hardware operation.
+- Do not ask for intermediate board tests before the software stages are complete.
+- Git updates use base tree, parent SHA and expected ref SHA; never force-push.

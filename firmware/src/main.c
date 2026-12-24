@@ -1,52 +1,56 @@
-/* V2 display/touch diagnostic firmware. */
-#include <stdio.h>
+/* RP2350 V2 display, touch and USB CDC transport bring-up. */
 #include "pico/stdlib.h"
 #include "hardware/gpio.h"
 #include "board_v2.h"
 #include "touch_cst820.h"
 #include "co5300.h"
-
-static const uint16_t touch_colors[] = {0xF800, 0x001F, 0xFFFF, 0x0000, 0x07E0};
+#include "usb_transport.h"
 
 int main(void)
 {
     stdio_init_all();
+    va_usb_transport_init();
+
     gpio_init(BOARD_LCD_PWR_EN);
     gpio_set_dir(BOARD_LCD_PWR_EN, GPIO_OUT);
     gpio_put(BOARD_LCD_PWR_EN, 1);
     sleep_ms(1200);
-    printf("\nRP2350 Voice Assistant — V2 display/touch probe\n");
 
     if (!co5300_init() || !co5300_test_pattern()) {
-        printf("ERROR: CO5300 initialization/pattern failed.\n");
-        while (true) tight_loop_contents();
+        (void)va_usb_send_status("CO5300 initialization/pattern failed");
+        while (true) {
+            va_usb_transport_task();
+            tight_loop_contents();
+        }
     }
-    printf("DISPLAY: 8 color bars; final 8 columns are yellow edge marker.\n");
 
     if (!cst820_init()) {
-        printf("ERROR: CST820 did not acknowledge at I2C 0x%02X.\n", BOARD_TOUCH_ADDR);
-        while (true) tight_loop_contents();
-    }
-    printf("READY: touch cycles red/blue/white/black/green; coordinates on USB CDC.\n");
-
-    cst820_point_t p = {0};
-    bool was_pressed = false;
-    size_t color_index = 0;
-    while (true) {
-        const bool now_pressed = cst820_read(&p);
-        if (now_pressed && !was_pressed) {
-            const uint16_t color = touch_colors[color_index];
-            if (co5300_fill(color))
-                printf("TOUCH:DOWN x=%u y=%u gesture=%u color=%u\n", p.x, p.y, p.gesture, (unsigned)color);
-            else
-                printf("DISPLAY: fill failed\n");
-            color_index = (color_index + 1) % (sizeof(touch_colors) / sizeof(touch_colors[0]));
-        } else if (now_pressed && was_pressed) {
-            printf("TOUCH:MOVE x=%u y=%u\n", p.x, p.y);
-        } else if (!now_pressed && was_pressed) {
-            printf("TOUCH:UP\n");
+        (void)va_usb_send_status("CST820 not responding at I2C 0x15");
+        while (true) {
+            va_usb_transport_task();
+            tight_loop_contents();
         }
+    }
+
+    (void)va_usb_send_status("RP2350 V2 USB transport ready");
+    cst820_point_t point = {0};
+    bool was_pressed = false;
+    bool recording = false;
+
+    while (true) {
+        bool now_pressed;
+        va_usb_transport_task();
+        now_pressed = cst820_read(&point);
+
+        if (now_pressed && !was_pressed) {
+            recording = !recording;
+            (void)va_usb_send_event(recording ? VA_EVENT_RECORD_START
+                                              : VA_EVENT_RECORD_STOP);
+            (void)va_usb_send_status(recording ? "Recording requested"
+                                               : "Recording stopped");
+        }
+
         was_pressed = now_pressed;
-        sleep_ms(20);
+        sleep_ms(5);
     }
 }

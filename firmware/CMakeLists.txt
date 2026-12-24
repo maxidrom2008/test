@@ -18,6 +18,7 @@ pico_sdk_init()
 add_executable(voice_assistant
     src/main.c
     src/va_protocol.c
+    src/usb_transport.c
     src/touch_cst820.c
     src/co5300.c
 )
@@ -31,6 +32,8 @@ target_link_libraries(voice_assistant
     hardware_pio
 )
 
+# USB stdio provides the CDC byte stream; firmware sends no human-readable logs
+# over this endpoint because it carries binary framed packets.
 pico_enable_stdio_usb(voice_assistant 1)
 pico_enable_stdio_uart(voice_assistant 0)
 
