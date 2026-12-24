@@ -43,7 +43,7 @@ static void set_full_window(void) {
     write_reg(0x2A, columns, sizeof(columns)); write_reg(0x2B, rows, sizeof(rows));
 }
 static void begin_pixel_stream(void) {
-    cs(true); put_1wire_byte(0x32); put_1wire_byte(0x00); put_1wire_byte(0x3C); put_1wire_byte(0x00); drain_bus();
+    cs(true); put_1wire_byte(0x32); put_1wire_byte(0x00); put_1wire_byte(0x2C); put_1wire_byte(0x00); drain_bus();
 }
 static void put_pixel(uint16_t rgb565) { put_byte((uint8_t)(rgb565 >> 8)); put_byte((uint8_t)rgb565); }
 
