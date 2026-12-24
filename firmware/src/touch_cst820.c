@@ -1,6 +1,5 @@
 #include "touch_cst820.h"
 #include <stddef.h>
-#include <stdio.h>
 #include "board_v2.h"
 #include "hardware/gpio.h"
 #include "hardware/i2c.h"
@@ -54,20 +53,20 @@ bool cst820_init(void)
 
     uint8_t id = 0;
     s_ready = read_regs(CST_REG_CHIP_ID, &id, 1);
-    if (!s_ready) {
-        printf("TOUCH: no ACK at I2C 0x%02X\n", BOARD_TOUCH_ADDR);
+    if (!s_ready)
         return false;
-    }
 
-    // Waveshare V2 examples use this CST816x-compatible register contract
-    // for the fitted CST820 and configure gesture-pulse interrupts.
+    /*
+     * The V2 Waveshare ESP32-S3 example uses this CST816x-compatible
+     * register contract for the fitted CST820. Keep diagnostics on the
+     * framed STATUS channel: USB CDC is binary and printf would corrupt it.
+     */
     if (!write_reg(CST_REG_INTERRUPT_MODE, CST_INTERRUPT_GESTURE)) {
         s_ready = false;
-        printf("TOUCH: failed to configure interrupt mode\n");
         return false;
     }
 
-    printf("TOUCH:CST820 addr=0x%02X id=0x%02X\n", BOARD_TOUCH_ADDR, id);
+    (void)id; /* Retained for debugger inspection; values vary by revision. */
     return true;
 }
 
@@ -75,8 +74,7 @@ bool cst820_read(cst820_point_t *point)
 {
     if (!s_ready || point == NULL) return false;
 
-    // INT is configured as a gesture pulse, not a held contact signal.
-    // Poll the coordinate registers so press/release state is not missed.
+    /* INT is configured as a gesture pulse; poll coordinates for contact state. */
     uint8_t data[6] = {0};
     if (!read_regs(CST_REG_GESTURE_ID, data, sizeof(data))) {
         point->pressed = false;
