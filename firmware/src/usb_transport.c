@@ -13,7 +13,7 @@
 #define VA_PACKET_STATUS   0x05u
 
 #define VA_AUDIO_RING_SIZE 32768u
-#define VA_TEXT_SIZE       1024u
+#define VA_TEXT_SIZE       4096u
 #define VA_STATUS_SIZE     256u
 
 static va_parser_t s_parser;
