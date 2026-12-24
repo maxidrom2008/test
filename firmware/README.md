@@ -1,6 +1,6 @@
-# Firmware build notes — V2 touch probe
+# Firmware build notes — RP2350 V2 bring-up
 
-This target is a **touch-controller diagnostic**, not yet the complete voice assistant firmware. It initializes the shared I2C bus and probes the V2 CST820 at 0x15, then prints touch coordinates over USB CDC.
+The current firmware has a USB CDC binary framing transport, CST820 touch polling, and an experimental CO5300 display path. It is not yet a complete voice assistant: microphone capture and ES8311 speaker playback are still pending hardware-specific work.
 
 ## Build on Windows
 
@@ -14,20 +14,15 @@ cmake --build firmware/build
 
 The UF2 should be at `firmware/build/voice_assistant.uf2`.
 
-## Test
+## USB CDC protocol
 
-1. Hold BOOT, connect the board, then release BOOT.
-2. Copy `voice_assistant.uf2` to the RPI-RP2 drive.
-3. Open the new USB COM port in a serial terminal at 115200.
-4. Touch the screen. The terminal should print `TOUCH:DOWN`, `TOUCH:MOVE`, and `TOUCH:UP` with coordinates.
+The firmware uses the Pico SDK USB stdio CDC endpoint as a raw byte stream. Do not open it in a text terminal while the host assistant is connected. Frames use the contract in `docs/protocol.md`.
 
-If the touch controller does not respond, do not flash V1 firmware. Check the exact V2 board pinout and Waveshare demo.
+Touch down/up toggles the recording state and sends EVENT packets. The host can return TEXT, STATUS and AUDIO_OUT frames. Incoming audio is held in a bounded 32 KiB ring buffer for the upcoming ES8311 playback driver; the current firmware does not yet play it.
 
-## Remaining hardware work
+## Hardware status
 
-- CO5300AF-05 V2 QSPI init sequence and UI drawing (not implemented; SH8601 code is V1-only).
-- ES8311 microphone capture and speaker playback.
-- USB packet protocol integration and flow control.
-- Full device-side state machine and audio ring buffers.
-
-The GPIO map is recorded in `src/board_v2.h`. It is based on a public hardware-tested RP2350 1.8-inch implementation for the shared board layout, but must be checked against the V2 vendor demo before panel/audio code is enabled.
+- CO5300AF-05 QSPI initialization and pattern are experimental and require panel validation.
+- CST820 register access is based on the V2 controller reference; coordinate orientation/debounce require board validation.
+- ES8311 microphone capture, I2S clocks, amplifier routing and DMA playback are not yet implemented.
+- GPIO mapping remains provisional pending exact V2 RP2350 schematic/demo confirmation.
