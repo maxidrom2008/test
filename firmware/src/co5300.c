@@ -38,7 +38,10 @@ static void panel_reset(void) {
     gpio_put(BOARD_LCD_RST, 1); sleep_ms(300);
 }
 static void set_full_window(void) {
-    const uint8_t columns[4] = {0x00, 0x00, (uint8_t)((BOARD_LCD_WIDTH - 1) >> 8), (uint8_t)(BOARD_LCD_WIDTH - 1)};
+    const uint16_t x_start = BOARD_LCD_X_OFFSET;
+    const uint16_t x_end = BOARD_LCD_X_OFFSET + BOARD_LCD_WIDTH - 1;
+    const uint8_t columns[4] = {(uint8_t)(x_start >> 8), (uint8_t)x_start,
+                                 (uint8_t)(x_end >> 8), (uint8_t)x_end};
     const uint8_t rows[4] = {0x00, 0x00, (uint8_t)((BOARD_LCD_HEIGHT - 1) >> 8), (uint8_t)(BOARD_LCD_HEIGHT - 1)};
     write_reg(0x2A, columns, sizeof(columns)); write_reg(0x2B, rows, sizeof(rows));
 }

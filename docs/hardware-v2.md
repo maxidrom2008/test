@@ -24,6 +24,8 @@ Waveshare's first-party ESP32-S3 board repository has a separate V2 Arduino exam
 
 ## Display
 
+The first-party Waveshare ESP32-S3 V2 Arduino HelloWorld example constructs the 368×448 CO5300 panel with a 16-pixel column offset (`col_offset1=16`). The RP2350 driver therefore now writes the visible 368-pixel window at GRAM columns 16..383. This is the same V2 panel/controller family but a different MCU board; keep the offset marked as an informed V2 panel reference until confirmed on the RP2350 V2 hardware.
+
 The first-party Waveshare ESP32-S3 V2 Arduino CO5300 source publishes the following initialization operations: sleep-out (0x11), delay 120 ms, page select 0xFE=0x00, SPI mode 0xC4=0x80, RGB565 pixel format 0x3A=0x55, display control 0x53=0x20, HBM brightness 0x63=0xFF, display-on (0x29), normal brightness 0x51=0xD0 and contrast 0x58=0x00. The RP2350 driver currently mirrors these register values. Its pixel-stream header now uses QSPI command 0x32 with RAMWR register 0x2C, matching the RP2350 reference transport; the panel still requires physical validation. The RP2350 requires its own QSPI/PIO transport and correct CO5300AF-05 panel configuration. The V1 SH8601 initialization must not be reused. The current RP2350 diagnostic firmware now contains a first CO5300 QSPI init/fill implementation and paints a solid green test frame. It has not yet been validated on the physical V2 panel; treat it as a bring-up target, not a finished display/UI driver.
 
 ## Audio

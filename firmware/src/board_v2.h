@@ -29,5 +29,6 @@
 #define BOARD_LCD_TE        16
 #define BOARD_LCD_PWR_EN    17
 
+#define BOARD_LCD_X_OFFSET  16  /* V2 CO5300 example uses 16-column GRAM gap */
 #define BOARD_LCD_WIDTH     368
 #define BOARD_LCD_HEIGHT    448

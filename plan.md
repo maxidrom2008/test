@@ -19,7 +19,7 @@ Waveshare RP2350-Touch-AMOLED-1.8 V2: USB CDC PCM16 mono 16 kHz → Windows fast
 
 ## Не завершено
 1. Confirm exact V2 RP2350 GPIO mapping from vendor sources.
-2. Validate CO5300 QSPI electrical protocol, panel offsets and timing on hardware. The pixel stream command was corrected from 0x3C to 0x2C (RAMWR), matching the reference RP2350 QSPI implementation.
+2. Validate CO5300 QSPI electrical protocol, panel offsets and timing on hardware. The pixel stream command was corrected from 0x3C to 0x2C (RAMWR), matching the reference RP2350 QSPI implementation. A 16-column X offset was added based on the first-party Waveshare V2 368×448 CO5300 example for ESP32-S3; confirm this shared-panel offset on the RP2350 V2.
 3. Validate CST820 ID, press/release behavior, orientation and debounce.
 4. Add PCM microphone capture and AUDIO_IN streaming.
 5. Verify ES8311 address/configuration, I2S clocks, amplifier routing and DMA.

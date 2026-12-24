@@ -8,3 +8,5 @@
 - [RP2350 1.8-inch fluid-particles reference project](https://github.com/rbirkby/waveshare-touch-amoled-1.8-fluidparticles) — useful RP2350 QSPI/PIO and provisional GPIO reference; its RP2350 target identifies the original FT3168 touch variant, not V2.
 
 - [Waveshare V2 Arduino CO5300 implementation](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8/blob/main/examples/arduino-v2/libraries/GFX_Library_for_Arduino/src/display/Arduino_CO5300.h) — source for the V2 CO5300 initialization table and register definitions. Only register values/command order are reused; the RP2350 PIO transport is separate.
+
+- [Waveshare V2 HelloWorld panel setup](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8/blob/main/examples/arduino-v2/examples/01_HelloWorld/01_HelloWorld.ino) — first-party 368×448 CO5300 constructor passes `col_offset1=16`; used as a panel-level reference, not as an RP2350 GPIO/transport source.
