@@ -1,4 +1,5 @@
 /* RP2350 V2 display, touch and USB CDC transport bring-up. */
+#include <stdio.h>
 #include "pico/stdlib.h"
 #include "hardware/gpio.h"
 #include "board_v2.h"
